@@ -57,6 +57,12 @@ main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
 .pots div{background:var(--soft);border-radius:14px;padding:12px}.pots b{display:block;font-size:22px;font-weight:900;color:var(--red2);line-height:1.1}
 @media(max-width:520px){.pots{grid-template-columns:minmax(0,1fr)}}
 .fondo{font-size:13px;font-weight:700;color:var(--ok)}
+.chk{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;font-size:14px}
+.chk .hit{color:var(--ok);font-weight:800}.chk .var{color:var(--red2);font-weight:800}
+.res{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ball{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font-size:13px;font-weight:800;margin:1px}
+.ball.c{background:var(--ink);color:var(--bg)}.ball.s{background:var(--gold);color:#1b1214}
+.need{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.need button{min-height:36px;font-size:14px}
 .mv{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.mv b,.fondo{white-space:nowrap}
 label{font-size:14px;font-weight:600;display:block;margin:10px 0 4px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
@@ -114,7 +120,8 @@ const hm=location.hash.match(/^#c=(.+)$/);
 if(hm){code=decodeURIComponent(hm[1]);LS.set('pena_codigo',code);history.replaceState(null,'',location.pathname+location.search)}
 
 let D=null,tab='semana',week=ymd(monday(new Date())),busy=false;
-const TABS=[['semana','Semana'],['jugadas','Jugadas'],['cuentas','Cuentas'],['ajustes','Ajustes']];
+const TABS=[['semana','Semana'],['jugadas','Jugadas'],['resultados','Resultados'],['cuentas','Cuentas'],['ajustes','Ajustes']];
+let cobradoHoy='';
 
 async function rpc(fn,args){const{data,error}=await sb.rpc(fn,args);if(error)throw error;return data}
 const errMsg=e=>(e&&e.message)||'No se pudo conectar';
@@ -122,8 +129,10 @@ const errMsg=e=>(e&&e.message)||'No se pudo conectar';
 async function load(){
  if(!code){D=null;render();return}
  try{
+  const hoy=ymd(new Date());
+  if(cobradoHoy!==hoy){try{await rpc('cobrar_semanas',{p_codigo:code});cobradoHoy=hoy}catch(e){if(/incorrecto/i.test(errMsg(e)))throw e}}
   const s=await rpc('estado_pena',{p_codigo:code});
-  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[]};
+  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[],res:s.resultados||[]};
   (s.pagos||[]).forEach(p=>D.pay[String(p.semana).slice(0,10)+'_'+p.miembro]=p.con_fondo?'fondo':'efectivo');
   render();
  }catch(e){
@@ -146,34 +155,84 @@ function stats(){
  for(const k in D.pay)inn+=q;
  D.plays.forEach(p=>{if(p.pagado_con==='premios')spentP+=+p.importe||0;else spent+=+p.importe||0;if(p.estado==='premiado'){if(p.destino==='repartido')pr+=+p.premio||0;else pb+=+p.premio||0}});
  const movP=D.movs.filter(x=>!x.miembro).reduce((a,x)=>a+(+x.importe||0),0);
- const per=active().map(m=>{const n=ws.filter(w=>isPaid(w,m.id)).length;return{m,paid:n,owe:(ws.length-n)*q,fondo:fondo(m.id)}});
+ const per=active().map(m=>{const n=ws.filter(w=>isPaid(w,m.id)).length,f=fondo(m.id);return{m,paid:n,owe:Math.max(0,-f),fondo:f}});
  const fondos=D.members.reduce((a,m)=>a+fondo(m.id),0);
  const premios=movP+pb-spentP;
  return{q,ws,inn,spent,spentP,pb,pr,caja:inn-spent,premios,fondos,total:inn-spent+premios+fondos,per};
 }
 const photoUrl=p=>sb.storage.from('boletos').getPublicUrl(p).data.publicUrl;
 
+const JUEGOS={
+ 'Bonoloto':{k:6,dias:[0,1,2,3,4,5,6],fijo:{'3':4},reint:.5,cat:{'6':'1ª categoría (6 aciertos)','5+C':'2ª categoría (5 + complementario)','5':'3ª categoría (5 aciertos)','4':'4ª categoría (4 aciertos)','3':'5ª categoría (3 aciertos)'}},
+ 'La Primitiva':{k:6,dias:[1,4,6],fijo:{'3':8},reint:1,cat:{'6':'1ª categoría (6 aciertos)','5+C':'2ª categoría (5 + complementario)','5':'3ª categoría (5 aciertos)','4':'4ª categoría (4 aciertos)','3':'5ª categoría (3 aciertos)'}},
+ 'El Gordo de la Primitiva':{k:5,gordo:true,dias:[0],fijo:{'2+0':1.5}},
+ 'Euromillones':{k:5,euro:true,dias:[2,5],fijo:{}}
+};
+const EURO_CATS=['5+2','5+1','5+0','4+2','4+1','3+2','4+0','2+2','3+1','3+0','1+2','2+1','2+0'];
+function apuestas(p,J){
+ return String(p.numeros||'').split(/\n|\/|;/).map(l=>{const [a,b]=l.split(/[+*★]/);const n=(a.match(/\d+/g)||[]).map(Number);const st=((b||'').match(/\d+/g)||[]).map(Number);
+  if(J.euro&&!st.length&&n.length>=7)return{n:n.slice(0,5),s:n.slice(5,7)};
+  if(J.gordo&&!st.length&&n.length>=6)return{n:n.slice(0,5),s:[n[5]]};
+  return{n:n.slice(0,J.k),s:st}}).filter(x=>x.n.length===J.k);
+}
+const rango=p=>[String(p.fecha_inicio||p.fecha_sorteo||'').slice(0,10),String(p.fecha_sorteo||'').slice(0,10)];
+function comprobar(p){
+ const J=JUEGOS[p.sorteo];if(!J)return null;
+ const bets=apuestas(p,J);if(!bets.length)return null;
+ const [a,b]=rango(p);if(!b)return null;
+ const rs=D.res.filter(r=>r.sorteo===p.sorteo&&r.fecha>=a&&r.fecha<=b).sort((x,y)=>x.fecha.localeCompare(y.fecha));
+ let fijo=0,variable=[],lineas=[];
+ rs.forEach(r=>{
+  const out=[];
+  bets.forEach((bt,i)=>{
+   const h=bt.n.filter(x=>r.numeros.includes(x)).length;let key='';
+   if(J.euro){const hs=bt.s.filter(x=>(r.estrellas||[]).includes(x)).length;key=h+'+'+hs;if(!EURO_CATS.includes(key))key=''}
+   else if(J.gordo){const cl=bt.s.length&&bt.s[0]===r.complementario?1:0;key=h+'+'+cl;if(h<2)key=''}
+   else{key=h===5&&bt.n.includes(r.complementario)?'5+C':String(h);if(h<3)key=''}
+   if(key){const f=J.fijo[key];if(f){fijo+=f;out.push(`<span class="hit">Apuesta ${i+1}: ${key} aciertos → ${eur(f)}</span>`)}else{variable.push(key);out.push(`<span class="var">Apuesta ${i+1}: ${J.cat?.[key]||key+' aciertos'} · premio variable</span>`)}}
+  });
+  if(J.reint&&p.reintegro!=null&&r.reintegro!=null&&+p.reintegro===+r.reintegro){const rr=J.reint*bets.length;fijo+=rr;out.push(`<span class="hit">Reintegro ${r.reintegro} → ${eur(rr)}</span>`)}
+  lineas.push(`<div>${parse(r.fecha).toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})}: ${out.length?out.join(' · '):'sin premio'}</div>`);
+ });
+ const faltan=diasSorteo(p.sorteo,a,b).filter(d=>!rs.some(r=>r.fecha===d));
+ return{fijo,variable,lineas,n:rs.length,faltan};
+}
+function diasSorteo(sorteo,a,b){const J=JUEGOS[sorteo];if(!J||!a||!b)return[];const out=[],hoy=ymd(new Date());let d=a,g=0;while(d<=b&&d<=hoy&&g++<60){if(J.dias.includes(parse(d).getDay()))out.push(d);d=addDays(d,1)}return out}
+function chkHtml(p){
+ const c=comprobar(p);if(!c)return'';
+ let h=`<div class="chk"><b>Comprobación automática</b> · ${c.n} sorteo${c.n===1?'':'s'} con resultado`;
+ h+=c.lineas.join('');
+ if(c.faltan.length)h+=`<div class="sm">Faltan resultados de: ${c.faltan.map(d=>`<button data-addres="${esc(p.sorteo)}|${d}" style="min-height:30px;padding:0 8px;font-size:13px">${parse(d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})}</button>`).join(' ')}</div>`;
+ if(p.estado!=='premiado'){
+  if(c.variable.length)h+=`<div class="sm var">Hay premio de importe variable: mira cuánto es en la web oficial y apúntalo en Editar.</div>`;
+  else if(c.fijo>0&&!c.faltan.length)h+=`<button data-setprize="${esc(p.id)}|${c.fijo}" class="pri" style="margin-top:6px;min-height:38px">Apuntar premio de ${eur(c.fijo)}</button>`;
+  else if(c.fijo>0)h+=`<div class="sm">Llevamos ${eur(c.fijo)} en premios; faltan sorteos por comprobar.</div>`;
+  else if(!c.faltan.length&&c.n&&p.estado==='pendiente')h+=`<button data-noprize="${esc(p.id)}" style="margin-top:6px;min-height:38px">Marcar sin premio</button>`;
+ }
+ return h+'</div>';
+}
+
 function playCard(p){
  const st=p.estado==='premiado'?`<span class="tag win">Premio ${eur(p.premio)}${p.destino==='repartido'?' · repartido':' · al bote'}</span>`:p.estado==='sin premio'?'<span class="tag no">Sin premio</span>':'<span class="tag">Pendiente</span>';
  const img=p.foto_path?`<img src="${esc(photoUrl(p.foto_path))}" alt="Foto del boleto" data-zoom="${esc(p.foto_path)}" loading="lazy">`:'<div class="ph">Sin foto</div>';
  return `<div class="play">${img}<div><div class="row sp"><b>${esc(p.sorteo)}</b>${st}</div><div class="nums">${esc(p.numeros)}</div>
  <div class="sm">${p.fecha_sorteo?parse(p.fecha_sorteo).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' · ':''}${eur(p.importe)}${p.subido_por?' · subido por '+esc(p.subido_por):''}</div>${p.notas?`<div class="sm">${esc(p.notas)}</div>`:''}
+ ${chkHtml(p)}
  <div class="row" style="margin-top:6px"><button data-edit="${esc(p.id)}" style="min-height:38px">Editar / resultado</button></div></div></div>`;
 }
 
 const V={
 semana(){
  const s=stats(),cur=ymd(monday(new Date())),ms=active();
- const got=ms.filter(m=>isPaid(week,m.id)).length,target=ms.length*s.q,inWk=got*s.q;
  const wp=D.plays.filter(p=>String(p.semana).slice(0,10)===week);
- const out=wp.reduce((a,p)=>a+(+p.importe||0),0);
+ const out=wp.reduce((a,p)=>a+(+p.importe||0),0),toca=ms.length*s.q;
+ const deben=s.per.filter(o=>o.owe>0),totalDeben=deben.reduce((a,o)=>a+o.owe,0);
  return `<div class="wk"><button data-wk="-7" aria-label="Semana anterior">‹</button><b>${week===cur?'Esta semana':'Semana'} · ${wkLabel(week)}</b><button data-wk="7" aria-label="Semana siguiente" ${week>=cur?'disabled':''}>›</button></div>
- <div class="card"><div class="row sp"><div><div class="sm">Recaudado</div><div class="big">${eur(inWk)}</div></div><div style="text-align:right"><div class="sm">de ${eur(target)}</div><b>${got} de ${ms.length} pagados</b></div></div>
- <div class="bar"><i style="width:${target?inWk/target*100:0}%"></i></div>
- <div class="sm">Jugado esta semana: ${eur(out)} · Fondo de premios: <b>${eur(s.premios)}</b></div></div>
- <div class="card"><h3 style="margin-bottom:6px">¿Quién ha pagado?</h3>
- ${ms.map(m=>{const p=D.pay[week+'_'+m.id],o=s.per.find(x=>x.m.id===m.id);return `<div class="mem"><div><b>${esc(m.nombre)}</b><div class="sm"><span class="fondo">Fondo ${eur(o.fondo)}</span>${o.owe>0?` · <span class="debt">debe ${eur(o.owe)}</span>`:''}</div></div>${p?`<button class="paid" data-unpay="${esc(m.id)}">${p==='fondo'?'Pagado con fondo ✓':'Pagado ✓'}</button>`:`<div class="row" style="flex-wrap:nowrap"><button data-pay="${esc(m.id)}">Pagar</button><button data-payf="${esc(m.id)}" ${o.fondo<s.q?'disabled':''} title="Descontar del fondo">Con fondo</button></div>`}</div>`}).join('')||'<p class="sm">Añade participantes en Ajustes.</p>'}
- ${ms.length&&got<ms.length?'<button class="full" id="allpaid" style="margin-top:10px">Marcar todos como pagados</button>':''}</div>
+ <div class="card"><div class="row sp"><div><div class="sm">Se juegan esta semana</div><div class="big">${eur(toca)}</div></div><div style="text-align:right"><div class="sm">Jugado y apuntado</div><b>${eur(out)}</b></div></div>
+ <div class="bar"><i style="width:${toca?Math.min(100,out/toca*100):0}%"></i></div>
+ <div class="sm">Cada semana se cobran ${eur(s.q)} de la cuenta de cada uno, solo.${totalDeben?` · <span class="debt">Deben ${eur(totalDeben)} en total</span>`:' · Nadie debe nada'} · Fondo de premios: <b>${eur(s.premios)}</b></div></div>
+ <div class="card"><h3 style="margin-bottom:6px">La cuenta de cada uno</h3>
+ ${ms.map(m=>{const o=s.per.find(x=>x.m.id===m.id),p=D.pay[week+'_'+m.id];return `<div class="mem"><div><b>${esc(m.nombre)}</b><div class="sm">${o.fondo<0?`<span class="debt">Debe ${eur(-o.fondo)}</span>`:`<span class="fondo">A cuenta ${eur(o.fondo)}</span>`}${p?' · semana cobrada ✓':''}</div></div><button class="${o.fondo<0?'pri':''}" data-mov="${esc(m.id)}">Poner a cuenta</button></div>`}).join('')||'<p class="sm">Añade participantes en Ajustes.</p>'}</div>
  <div class="row sp" style="margin-bottom:10px"><h2 style="margin:0">Jugado esta semana</h2><button class="pri" data-add="1">+ Añadir jugada</button></div>
  ${wp.length?wp.map(playCard).join(''):'<div class="card sm">Aún no hay jugadas esta semana. Añade el sorteo, los números y la foto del décimo o boleto.</div>'}`;
 },
@@ -183,19 +242,29 @@ jugadas(){
  <div class="card row sp"><div><div class="sm">Jugadas</div><b>${ps.length}</b></div><div><div class="sm">Pendientes</div><b>${pend}</b></div><div><div class="sm">Premiadas</div><b>${wins.length} · ${eur(wins.reduce((a,p)=>a+(+p.premio||0),0))}</b></div></div>
  ${ps.length?ps.map(playCard).join(''):'<div class="card sm">Todavía no hay jugadas.</div>'}`;
 },
+resultados(){
+ const pend=[];D.plays.forEach(p=>{const c=comprobar(p);if(c)c.faltan.forEach(d=>{if(!pend.some(x=>x[0]===p.sorteo&&x[1]===d))pend.push([p.sorteo,d])})});
+ pend.sort((x,y)=>x[1].localeCompare(y[1]));
+ const rs=[...D.res].sort((x,y)=>y.fecha.localeCompare(x.fecha));
+ const balls=r=>r.numeros.map(n=>`<span class="ball">${pad(n)}</span>`).join('')+(r.complementario!=null?`<span class="ball c" title="Complementario / clave">${pad(r.complementario)}</span>`:'')+(r.estrellas||[]).map(n=>`<span class="ball s">${pad(n)}</span>`).join('');
+ return `<div class="row sp" style="margin-bottom:12px"><h2 style="margin:0">Resultados</h2><button class="pri" data-addres="">+ Añadir resultado</button></div>
+ <div class="card"><b>Cómo funciona:</b> apunta la combinación ganadora de cada sorteo y la app comprueba sola todas las apuestas de la peña. Los resultados oficiales están en <a href="https://www.loteriasyapuestas.es/es/resultados" target="_blank" rel="noopener">loteriasyapuestas.es</a>.
+ ${pend.length?`<div style="margin-top:10px"><b>Faltan por apuntar:</b><div class="need">${pend.map(([so,d])=>`<button data-addres="${esc(so)}|${d}">${esc(so)} · ${parse(d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}</button>`).join('')}</div></div>`:'<div class="sm" style="margin-top:8px">No falta ningún resultado de las jugadas apuntadas.</div>'}</div>
+ <div class="card">${rs.length?rs.map(r=>`<div class="res"><div><b>${esc(r.sorteo)}</b> · ${parse(r.fecha).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}<div>${balls(r)}${r.reintegro!=null?` <span class="sm">R ${r.reintegro}</span>`:''}</div></div><button data-delres="${esc(r.id)}" style="min-height:36px">Borrar</button></div>`).join(''):'<p class="sm">Todavía no hay resultados apuntados.</p>'}</div>`;
+},
 cuentas(){
  const s=stats(),max=Math.max(active().length*s.q,1);
  const rows=s.ws.slice(-12).reverse().map(w=>{const inn=D.members.filter(m=>isPaid(w,m.id)).length*s.q,out=D.plays.filter(p=>String(p.semana).slice(0,10)===w).reduce((a,p)=>a+(+p.importe||0),0);
   return `<div class="hist"><span>${wkLabel(w)}</span><div><div class="hb"><i style="width:${Math.min(100,inn/max*100)}%"></i></div><div class="hb" style="margin-top:3px"><u style="width:${Math.min(100,out/max*100)}%"></u></div></div><span style="text-align:right">${eur(inn)}<br><span class="sm">${eur(out)}</span></span></div>`}).join('');
  const movP=D.movs.filter(x=>!x.miembro);
  const mvl=l=>l.map(x=>`<div class="mv"><span>${esc(String(x.fecha).slice(8,10)+'/'+String(x.fecha).slice(5,7))} · ${esc(x.concepto)}</span><span class="row" style="flex-wrap:nowrap"><b style="color:${x.importe<0?'var(--red2)':'var(--ok)'}">${x.importe>0?'+':''}${eur(x.importe)}</b>${x.cuota?'':`<button data-delmv="${esc(x.id)}" style="min-height:30px;padding:0 8px" aria-label="Borrar movimiento">×</button>`}</span></div>`).join('');
- return `<div class="card"><div class="sm">Dinero total de la peña</div><div class="big">${eur(s.total)}</div><div class="sm" style="margin-top:6px">Cuotas sin jugar + fondo de premios + fondos de cada uno</div></div>
- <div class="pots"><div><span class="sm">Cuotas sin jugar</span><b>${eur(s.caja)}</b><span class="sm">${eur(s.inn)} recaudado − ${eur(s.spent)} jugado</span></div><div><span class="sm">Fondo de premios</span><b>${eur(s.premios)}</b><span class="sm">premios guardados para jugar</span></div><div><span class="sm">Fondos de cada uno</span><b>${eur(s.fondos)}</b><span class="sm">dinero adelantado</span></div></div>
+ return `<div class="card"><div class="sm">Dinero total de la peña</div><div class="big">${eur(s.total)}</div><div class="sm" style="margin-top:6px">Cuotas sin jugar + fondo de premios + cuentas de cada uno</div></div>
+ <div class="pots"><div><span class="sm">Cuotas sin jugar</span><b>${eur(s.caja)}</b><span class="sm">${eur(s.inn)} recaudado − ${eur(s.spent)} jugado</span></div><div><span class="sm">Fondo de premios</span><b>${eur(s.premios)}</b><span class="sm">premios guardados para jugar</span></div><div><span class="sm">Cuentas de cada uno</span><b>${eur(s.fondos)}</b><span class="sm">a cuenta menos lo que se debe</span></div></div>
  <div class="card"><div class="row sp"><h3>Fondo de premios</h3><button class="pri" data-mov="premios">+ Movimiento</button></div>${mvl(movP)||'<p class="sm">Sin movimientos.</p>'}
  ${s.pb||s.spentP?`<p class="sm">Incluye premios de jugadas al bote (${eur(s.pb)}) y jugadas pagadas con premios (−${eur(s.spentP)}).</p>`:''}</div>
  <div class="card"><h3 style="margin-bottom:6px">Cada uno</h3>
- ${s.per.map(o=>`<details class="mem" style="display:block"><summary class="row sp" style="cursor:pointer;list-style:none"><span><b>${esc(o.m.nombre)}</b><br><span class="sm">${o.paid} de ${s.ws.length} semanas pagadas${o.owe>0?` · <span class="debt">debe ${eur(o.owe)}</span>`:''}</span></span><span class="fondo" style="font-size:16px">Fondo ${eur(o.fondo)}</span></summary>
- <div style="padding:6px 0">${mvl(D.movs.filter(x=>x.miembro===o.m.id))||'<p class="sm">Sin movimientos.</p>'}<button data-mov="${esc(o.m.id)}" style="margin-top:8px">+ Meter o sacar dinero del fondo</button></div></details>`).join('')}
+ ${s.per.map(o=>`<details class="mem" style="display:block"><summary class="row sp" style="cursor:pointer;list-style:none"><span><b>${esc(o.m.nombre)}</b><br><span class="sm">${o.paid} semana${o.paid===1?'':'s'} cobrada${o.paid===1?'':'s'}</span></span>${o.fondo<0?`<span class="debt" style="font-size:16px">Debe ${eur(-o.fondo)}</span>`:`<span class="fondo" style="font-size:16px">A cuenta ${eur(o.fondo)}</span>`}</summary>
+ <div style="padding:6px 0">${mvl(D.movs.filter(x=>x.miembro===o.m.id))||'<p class="sm">Sin movimientos.</p>'}<button data-mov="${esc(o.m.id)}" style="margin-top:8px">Poner a cuenta o sacar dinero</button></div></details>`).join('')}
  ${s.pr?`<p class="sm">Premios repartidos: ${eur(s.pr/Math.max(active().length,1))} por cabeza.</p>`:''}</div>
  <div class="card"><h3>Últimas semanas</h3><p class="sm" style="margin:2px 0 8px">Barra dorada: recaudado · barra roja: jugado</p>${rows||'<p class="sm">Sin semanas todavía.</p>'}</div>`;
 },
@@ -235,11 +304,12 @@ function render(){
 }
 
 function openPlay(p){
- const x=p||{pagado_con:'cuotas',sorteo:DRAWS[0],numeros:'',importe:'',fecha_sorteo:addDays(week,3),estado:'pendiente',premio:'',destino:'bote',notas:'',subido_por:''};
+ const x=p||{pagado_con:'cuotas',sorteo:DRAWS[0],numeros:'',importe:'',fecha_sorteo:addDays(week,3),fecha_inicio:'',reintegro:'',estado:'pendiente',premio:'',destino:'bote',notas:'',subido_por:''};
  const d=$('dlg');
  d.innerHTML=`<form id="pf" method="dialog"><h2>${p?'Editar jugada':'Nueva jugada'}</h2>
  <div class="g2"><div><label for="pd">Sorteo</label><select id="pd">${DRAWS.map(o=>`<option ${o===x.sorteo?'selected':''}>${esc(o)}</option>`).join('')}</select></div><div><label for="pdd">Fecha del sorteo</label><input id="pdd" type="date" value="${esc(String(x.fecha_sorteo||'').slice(0,10))}"></div></div>
- <label for="pn">Números jugados</label><input id="pn" value="${esc(x.numeros)}" placeholder="Ej. 46249 o 3 12 25 31 40 48">
+ <label for="pn">Números jugados (una apuesta por línea; en Euromillones, estrellas tras un +)</label><textarea id="pn" rows="4" placeholder="03 12 25 31 40 48&#10;05 09 13 26 47 49">${esc(x.numeros)}</textarea>
+ <div class="g2"><div><label for="pfi">Primer sorteo (si es semanal)</label><input id="pfi" type="date" value="${esc(String(x.fecha_inicio||'').slice(0,10))}"></div><div><label for="pre">Reintegro / clave</label><input id="pre" type="number" min="0" max="9" value="${esc(x.reintegro??'')}"></div></div>
  <div class="g2"><div><label for="pc">Importe jugado (€)</label><input id="pc" type="number" step="0.5" min="0" value="${esc(x.importe)}"></div><div><label for="pb">Lo ha jugado</label><select id="pb"><option value="">—</option>${active().map(m=>`<option ${m.nombre===x.subido_por?'selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div></div>
  <label for="pp">Foto del décimo o boleto</label><input id="pp" type="file" accept="image/*" style="padding-top:8px">
  ${x.foto_path?'<div class="sm">Ya tiene foto; elige otra solo si quieres cambiarla.</div>':''}
@@ -252,19 +322,42 @@ function openPlay(p){
 }
 function openMov(target){
  const isP=target==='premios',m=D.members.find(x=>x.id===target),d=$('dlg');
- d.innerHTML=`<form id="mf" method="dialog"><h2>${isP?'Fondo de premios':'Fondo de '+esc(m.nombre)}</h2>
- <label for="mt">Tipo</label><select id="mt"><option value="1">Meter dinero</option><option value="-1">Sacar dinero</option></select>
+ const sal=isP?0:fondo(target);
+ d.innerHTML=`<form id="mf" method="dialog"><h2>${isP?'Fondo de premios':'Cuenta de '+esc(m.nombre)}</h2>
+ ${isP?'':`<p class="sm" style="margin:0">${sal<0?`Ahora debe ${eur(-sal)}.`:`Ahora tiene ${eur(sal)} a cuenta.`} Cada semana se le cobran ${eur(D.cfg.cuota)}.</p>`}
+ <label for="mt">Tipo</label><select id="mt"><option value="1">${isP?'Meter dinero':'Poner a cuenta'}</option><option value="-1">Sacar dinero</option></select>
  <div class="g2"><div><label for="mi">Importe (€)</label><input id="mi" type="number" step="0.01" min="0" required></div><div><label for="mfe">Fecha</label><input id="mfe" type="date" value="${ymd(new Date())}"></div></div>
- <label for="mc">Concepto</label><input id="mc" placeholder="${isP?'Premio Bonoloto, jugada extra…':'Adelanta 4 semanas, devolución…'}">
+ ${isP?'':`<div class="need">${[5,10,20,50].map(v=>`<button type="button" data-quick="${v}">${v} €</button>`).join('')}</div>`}
+ <label for="mc">Concepto</label><input id="mc" placeholder="${isP?'Premio Bonoloto, jugada extra…':'Pone a cuenta, Bizum, efectivo…'}">
  <div class="row" style="margin-top:14px"><button class="pri" id="msave">Guardar</button><button value="cancel" formnovalidate>Cancelar</button></div></form>`;
  d._mt=isP?null:target;d.showModal();
+}
+function openRes(pre){
+ const [so,fe]=(pre||'').split('|');const d=$('dlg');const opts=Object.keys(JUEGOS);
+ d.innerHTML=`<form id="rf" method="dialog"><h2>Añadir resultado</h2>
+ <div class="g2"><div><label for="rs">Sorteo</label><select id="rs">${opts.map(o=>`<option ${o===(so||'Bonoloto')?'selected':''}>${esc(o)}</option>`).join('')}</select></div><div><label for="rd">Fecha</label><input id="rd" type="date" value="${esc(fe||ymd(new Date()))}" required></div></div>
+ <label for="rn">Combinación ganadora</label><input id="rn" inputmode="numeric" placeholder="Ej. 05 09 13 26 47 49" required>
+ <div class="g2"><div><label for="rc" id="rcl">Complementario</label><input id="rc" type="number" min="0" max="50"></div><div><label for="rr">Reintegro</label><input id="rr" type="number" min="0" max="9"></div></div>
+ <div id="rew" hidden><label for="re">Estrellas</label><input id="re" inputmode="numeric" placeholder="Ej. 3 9"></div>
+ <p class="sm">Cópialo de <a href="https://www.loteriasyapuestas.es/es/resultados" target="_blank" rel="noopener">loteriasyapuestas.es</a> o de cualquier periódico.</p>
+ <div class="row" style="margin-top:10px"><button class="pri" id="rsave">Guardar y comprobar</button><button value="cancel" formnovalidate>Cancelar</button></div></form>`;
+ d.showModal();resForm();
+}
+function resForm(){const v=$('rs')?.value;if(!v)return;$('rew').hidden=v!=='Euromillones';$('rcl').textContent=v==='El Gordo de la Primitiva'?'Número clave':'Complementario';
+ $('rc').closest('div').hidden=v==='Euromillones';$('rr').closest('div').hidden=v==='Euromillones'||v==='El Gordo de la Primitiva'}
+async function saveRes(){
+ const so=$('rs').value,J=JUEGOS[so],nums=($('rn').value.match(/\d+/g)||[]).map(Number);
+ if(nums.length!==J.k){toast(`Pon ${J.k} números`);return}
+ const st=($('re').value.match(/\d+/g)||[]).map(Number);if(J.euro&&st.length!==2){toast('Pon las 2 estrellas');return}
+ const ok=await act('guardar_resultado',{p_sorteo:so,p_fecha:$('rd').value,p_numeros:nums,p_complementario:$('rc').value===''||J.euro?null:+$('rc').value,p_reintegro:$('rr').value===''||J.euro||J.gordo?null:+$('rr').value,p_estrellas:J.euro?st:null},'Resultado guardado');
+ if(ok){$('dlg').close();render()}
 }
 async function shrink(file){
  try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.82))}catch(e){return null}
 }
 async function savePlay(){
  const d=$('dlg'),p=d._p,btn=$('psave');btn.disabled=true;btn.textContent='Guardando…';
- const datos={sorteo:$('pd').value,fecha_sorteo:$('pdd').value,semana:week,numeros:$('pn').value.trim(),importe:$('pc').value,subido_por:$('pb').value,estado:$('ps').value,premio:$('pz').value,destino:$('pdst').value,pagado_con:$('ppc').value,notas:$('pnt').value.trim(),foto_path:''};
+ const datos={sorteo:$('pd').value,fecha_sorteo:$('pdd').value,fecha_inicio:$('pfi').value,reintegro:$('pre').value,semana:week,numeros:$('pn').value.trim(),importe:$('pc').value,subido_por:$('pb').value,estado:$('ps').value,premio:$('pz').value,destino:$('pdst').value,pagado_con:$('ppc').value,notas:$('pnt').value.trim(),foto_path:''};
  const f=$('pp').files[0];
  if(f){const blob=await shrink(f)||f;const path=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'.jpg';
   const{error}=await sb.storage.from('boletos').upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:false});
@@ -283,6 +376,13 @@ document.addEventListener('click',async e=>{
  if(ds.payf){b.disabled=true;await act('marcar_pago',{p_semana:week,p_miembro:ds.payf,p_pagado:true,p_con_fondo:true},'Descontado del fondo');return}
  if(ds.unpay){if(ds.sure){b.disabled=true;await act('marcar_pago',{p_semana:week,p_miembro:ds.unpay,p_pagado:false,p_con_fondo:false},'Pago quitado')}else{ds.sure=1;b.textContent='¿Quitar pago?'}return}
  if(ds.mov){openMov(ds.mov);return}
+ if(ds.quick){$('mi').value=ds.quick;$('mt').value='1';return}
+ if('addres' in ds){openRes(ds.addres);return}
+ if(b.id==='rsave'){e.preventDefault();saveRes();return}
+ if(ds.delres){if(ds.sure)await act('borrar_resultado',{p_id:ds.delres},'Resultado borrado');else{ds.sure=1;b.textContent='¿Seguro?'}return}
+ if(ds.setprize||ds.noprize){const [id,imp]=(ds.setprize||ds.noprize).split('|'),p=D.plays.find(x=>x.id===id);if(!p)return;
+  const datos={...p,estado:ds.setprize?'premiado':'sin premio',premio:ds.setprize?imp:0,foto_path:''};
+  await act('guardar_jugada',{p_id:id,p_datos:datos},ds.setprize?'Premio apuntado':'Marcada sin premio');return}
  if(b.id==='msave'){e.preventDefault();const imp=Math.abs(+$('mi').value||0)*(+$('mt').value);if(!imp){toast('Pon un importe');return}
   if(await act('movimiento_fondo',{p_miembro:$('dlg')._mt,p_importe:imp,p_concepto:$('mc').value,p_fecha:$('mfe').value||null},'Movimiento guardado')){$('dlg').close();render()}return}
  if(ds.delmv){if(ds.sure)await act('borrar_movimiento',{p_id:ds.delmv},'Movimiento borrado');else{ds.sure=1;b.textContent='¿Borrar?'}return}
@@ -298,6 +398,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('submit',async e=>{
  const f=e.target;
+ if(f.id==='rf'){if(e.submitter&&e.submitter.value==='cancel'){setTimeout(render,0);return}e.preventDefault();saveRes();return}
  if(f.id==='mf'){if(e.submitter&&e.submitter.value==='cancel'){setTimeout(render,0);return}e.preventDefault();$('msave').click();return}
  if(f.id==='pf'){if(e.submitter&&e.submitter.value==='cancel'){setTimeout(render,0);return}e.preventDefault();savePlay();return}
  e.preventDefault();
@@ -313,6 +414,7 @@ document.addEventListener('submit',async e=>{
 });
 document.addEventListener('change',async e=>{
  const t=e.target;
+ if(t.id==='rs'){resForm();return}
  if(t.dataset?.ren){const m=D.members.find(x=>x.id===t.dataset.ren),n=t.value.trim();t.blur();if(m&&n&&n!==m.nombre)await act('guardar_miembro',{p_id:m.id,p_nombre:n},'Nombre cambiado');else render()}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&code)load()});
