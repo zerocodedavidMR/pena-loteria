@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La peña de la lotería</title>
+<meta name="theme-color" content="#c8102e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<script>
+/* ====== CONFIGURACIÓN: pega aquí los datos de tu proyecto Supabase ======
+   Supabase > Project Settings > API (o "Connect"):
+   - Project URL
+   - Publishable key (sb_publishable_...) o la anon key antigua            */
+window.PENA_CONFIG = {
+  SUPABASE_URL: "https://srqybzqciqrutqnwxzqu.supabase.co",
+  SUPABASE_KEY: "sb_publishable_2WVsyws6YOEWRXv647hwIA_N6JsBVBH"
+};
+</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16090c);--ink:light-dark(#1b1214,#f6ecee);--mut:light-dark(#6d5f62,#b9a6aa);--red:#c8102e;--red2:light-dark(#a50d26,#ff6b82);--gold:#f2b705;--line:light-dark(#ece3e4,#3a2227);--soft:light-dark(#fbf3f4,#241216);--ok:light-dark(#0f7a43,#4fd08c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;padding:0 16px;font-weight:700;background:var(--soft);border:1.5px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select,textarea{min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);width:100%}
+textarea{padding:10px 12px}
+h1,h2,h3{line-height:1.08;margin:0}
+header{background:var(--red);color:#fff}
+.hd{max-width:760px;margin:0 auto;padding:20px 16px 0}
+.hd h1{font-size:clamp(28px,6vw,40px);font-weight:900;letter-spacing:-.5px}
+.hd p{margin:2px 0 0;color:#ffd9df;font-size:14px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:14px;min-height:6px}
+.tabs button{flex:none;background:none;border:0;color:#ffd9df;border-radius:12px 12px 0 0}
+.tabs button[aria-current=page]{background:var(--bg);color:var(--red2)}
+main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.full{width:100%}
+.card{background:var(--soft);border-radius:16px;padding:16px;margin-bottom:14px}
+.sm{font-size:13px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.big{font-size:40px;font-weight:900;color:var(--red2);line-height:1}
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mem:last-child{border:0}
+.paid{background:var(--ok);color:#fff;border-color:var(--ok)}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--line)}
+.tag.win{background:var(--gold);color:#1b1214}.tag.no{color:var(--mut)}.tag.okk{background:var(--ok);color:#fff}
+.play{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;background:var(--bg);border:2px dashed var(--red);border-radius:14px;padding:10px;margin-bottom:10px}
+.play img,.ph{width:96px;height:96px;object-fit:cover;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mut);text-align:center}
+.play img{cursor:zoom-in}
+.nums{font-size:18px;font-weight:900;letter-spacing:1px;color:var(--red2);overflow-wrap:anywhere;white-space:pre-line;line-height:1.35;margin:4px 0}
+.pots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.pots div{background:var(--soft);border-radius:14px;padding:12px}.pots b{display:block;font-size:22px;font-weight:900;color:var(--red2);line-height:1.1}
+@media(max-width:520px){.pots{grid-template-columns:minmax(0,1fr)}}
+.fondo{font-size:13px;font-weight:700;color:var(--ok)}
+.mv{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.mv b,.fondo{white-space:nowrap}
+label{font-size:14px;font-weight:600;display:block;margin:10px 0 4px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.wk{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:14px}
+.wk b{text-align:center;font-size:18px}
+.hist{display:grid;grid-template-columns:96px minmax(0,1fr) 76px;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.hb{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.hb i{display:block;height:100%;background:var(--gold)}.hb u{display:block;height:100%;background:var(--red)}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(20,5,8,.6)}
+dialog form,dialog .in{padding:18px}
+.zoom{max-width:96vw}.zoom img{width:100%;display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b1214;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90vw}
+.toast.show{opacity:1}
+h2{font-size:22px;font-weight:900;margin:0 0 12px}h3{font-size:17px;font-weight:800}
+.debt{color:var(--red2);font-weight:800}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <h1 id="ttl">La peña de la lotería</h1>
+  <p id="sub">Pagos, jugadas, décimos y bote de la peña</p>
+  <nav class="tabs" id="tabs"></nav>
+</div></header>
+<main id="app"><p class="sm">Cargando…</p></main>
+<dialog id="dlg"></dialog>
+<dialog id="zoom" class="zoom"></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>(+n||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3000)};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=String(s).slice(0,10).split('-').map(Number);return new Date(a,b-1,c)};
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const fd=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+const wkLabel=s=>fd(parse(s))+' – '+fd(parse(addDays(s,6)));
+const DRAWS=['Lotería Nacional (jueves)','Lotería Nacional (sábado)','La Primitiva','Bonoloto','Euromillones','El Gordo de la Primitiva','La Quiniela','Lotería de Navidad','El Niño','Otro'];
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+
+const C=window.PENA_CONFIG||{};
+if(!window.supabase||!/^https:\/\//.test(C.SUPABASE_URL||'')){$('app').innerHTML='<div class="card"><h3>Falta configurar la app</h3><p>Abre <b>index.html</b> y pega la Project URL y la publishable key de Supabase en <code>PENA_CONFIG</code>.</p></div>';throw new Error('sin config')}
+const sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persistSession:false}});
+
+// El código puede venir en el enlace: https://.../#c=CODIGO
+let code=LS.get('pena_codigo');
+const hm=location.hash.match(/^#c=(.+)$/);
+if(hm){code=decodeURIComponent(hm[1]);LS.set('pena_codigo',code);history.replaceState(null,'',location.pathname+location.search)}
+
+let D=null,tab='semana',week=ymd(monday(new Date())),busy=false;
+const TABS=[['semana','Semana'],['jugadas','Jugadas'],['cuentas','Cuentas'],['ajustes','Ajustes']];
+
+async function rpc(fn,args){const{data,error}=await sb.rpc(fn,args);if(error)throw error;return data}
+const errMsg=e=>(e&&e.message)||'No se pudo conectar';
+
+async function load(){
+ if(!code){D=null;render();return}
+ try{
+  const s=await rpc('estado_pena',{p_codigo:code});
+  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[]};
+  (s.pagos||[]).forEach(p=>D.pay[String(p.semana).slice(0,10)+'_'+p.miembro]=p.con_fondo?'fondo':'efectivo');
+  render();
+ }catch(e){
+  if(/incorrecto/i.test(errMsg(e))){LS.set('pena_codigo',null);code=null;D=null;render();toast('Ese código de peña no existe')}
+  else{if(!D)$('app').innerHTML=`<div class="card">No se pudo cargar la peña: ${esc(errMsg(e))}</div>`;}
+ }
+}
+async function act(fn,args,okMsg){
+ if(busy)return false;busy=true;
+ try{await rpc(fn,{p_codigo:code,...args});if(okMsg)toast(okMsg);await load();return true}
+ catch(e){toast(errMsg(e));return false}finally{busy=false}
+}
+
+const active=()=>D.members.filter(m=>m.activo!==false);
+const isPaid=(w,m)=>!!D.pay[w+'_'+m];
+function weeks(){const out=[];let w=String(D.cfg.inicio).slice(0,10);const now=ymd(monday(new Date()));let g=0;while(w<=now&&g++<800){out.push(w);w=addDays(w,7)}return out}
+const fondo=mid=>D.movs.filter(x=>x.miembro===mid).reduce((a,x)=>a+(+x.importe||0),0);
+function stats(){
+ const q=+D.cfg.cuota||0,ws=weeks();let inn=0,spent=0,spentP=0,pb=0,pr=0;
+ for(const k in D.pay)inn+=q;
+ D.plays.forEach(p=>{if(p.pagado_con==='premios')spentP+=+p.importe||0;else spent+=+p.importe||0;if(p.estado==='premiado'){if(p.destino==='repartido')pr+=+p.premio||0;else pb+=+p.premio||0}});
+ const movP=D.movs.filter(x=>!x.miembro).reduce((a,x)=>a+(+x.importe||0),0);
+ const per=active().map(m=>{const n=ws.filter(w=>isPaid(w,m.id)).length;return{m,paid:n,owe:(ws.length-n)*q,fondo:fondo(m.id)}});
+ const fondos=D.members.reduce((a,m)=>a+fondo(m.id),0);
+ const premios=movP+pb-spentP;
+ return{q,ws,inn,spent,spentP,pb,pr,caja:inn-spent,premios,fondos,total:inn-spent+premios+fondos,per};
+}
+const photoUrl=p=>sb.storage.from('boletos').getPublicUrl(p).data.publicUrl;
+
+function playCard(p){
+ const st=p.estado==='premiado'?`<span class="tag win">Premio ${eur(p.premio)}${p.destino==='repartido'?' · repartido':' · al bote'}</span>`:p.estado==='sin premio'?'<span class="tag no">Sin premio</span>':'<span class="tag">Pendiente</span>';
+ const img=p.foto_path?`<img src="${esc(photoUrl(p.foto_path))}" alt="Foto del boleto" data-zoom="${esc(p.foto_path)}" loading="lazy">`:'<div class="ph">Sin foto</div>';
+ return `<div class="play">${img}<div><div class="row sp"><b>${esc(p.sorteo)}</b>${st}</div><div class="nums">${esc(p.numeros)}</div>
+ <div class="sm">${p.fecha_sorteo?parse(p.fecha_sorteo).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' · ':''}${eur(p.importe)}${p.subido_por?' · subido por '+esc(p.subido_por):''}</div>${p.notas?`<div class="sm">${esc(p.notas)}</div>`:''}
+ <div class="row" style="margin-top:6px"><button data-edit="${esc(p.id)}" style="min-height:38px">Editar / resultado</button></div></div></div>`;
+}
+
+const V={
+semana(){
+ const s=stats(),cur=ymd(monday(new Date())),ms=active();
+ const got=ms.filter(m=>isPaid(week,m.id)).length,target=ms.length*s.q,inWk=got*s.q;
+ const wp=D.plays.filter(p=>String(p.semana).slice(0,10)===week);
+ const out=wp.reduce((a,p)=>a+(+p.importe||0),0);
+ return `<div class="wk"><button data-wk="-7" aria-label="Semana anterior">‹</button><b>${week===cur?'Esta semana':'Semana'} · ${wkLabel(week)}</b><button data-wk="7" aria-label="Semana siguiente" ${week>=cur?'disabled':''}>›</button></div>
+ <div class="card"><div class="row sp"><div><div class="sm">Recaudado</div><div class="big">${eur(inWk)}</div></div><div style="text-align:right"><div class="sm">de ${eur(target)}</div><b>${got} de ${ms.length} pagados</b></div></div>
+ <div class="bar"><i style="width:${target?inWk/target*100:0}%"></i></div>
+ <div class="sm">Jugado esta semana: ${eur(out)} · Fondo de premios: <b>${eur(s.premios)}</b></div></div>
+ <div class="card"><h3 style="margin-bottom:6px">¿Quién ha pagado?</h3>
+ ${ms.map(m=>{const p=D.pay[week+'_'+m.id],o=s.per.find(x=>x.m.id===m.id);return `<div class="mem"><div><b>${esc(m.nombre)}</b><div class="sm"><span class="fondo">Fondo ${eur(o.fondo)}</span>${o.owe>0?` · <span class="debt">debe ${eur(o.owe)}</span>`:''}</div></div>${p?`<button class="paid" data-unpay="${esc(m.id)}">${p==='fondo'?'Pagado con fondo ✓':'Pagado ✓'}</button>`:`<div class="row" style="flex-wrap:nowrap"><button data-pay="${esc(m.id)}">Pagar</button><button data-payf="${esc(m.id)}" ${o.fondo<s.q?'disabled':''} title="Descontar del fondo">Con fondo</button></div>`}</div>`}).join('')||'<p class="sm">Añade participantes en Ajustes.</p>'}
+ ${ms.length&&got<ms.length?'<button class="full" id="allpaid" style="margin-top:10px">Marcar todos como pagados</button>':''}</div>
+ <div class="row sp" style="margin-bottom:10px"><h2 style="margin:0">Jugado esta semana</h2><button class="pri" data-add="1">+ Añadir jugada</button></div>
+ ${wp.length?wp.map(playCard).join(''):'<div class="card sm">Aún no hay jugadas esta semana. Añade el sorteo, los números y la foto del décimo o boleto.</div>'}`;
+},
+jugadas(){
+ const ps=D.plays,pend=ps.filter(p=>p.estado==='pendiente').length,wins=ps.filter(p=>p.estado==='premiado');
+ return `<div class="row sp" style="margin-bottom:12px"><h2 style="margin:0">Todas las jugadas</h2><button class="pri" data-add="1">+ Añadir</button></div>
+ <div class="card row sp"><div><div class="sm">Jugadas</div><b>${ps.length}</b></div><div><div class="sm">Pendientes</div><b>${pend}</b></div><div><div class="sm">Premiadas</div><b>${wins.length} · ${eur(wins.reduce((a,p)=>a+(+p.premio||0),0))}</b></div></div>
+ ${ps.length?ps.map(playCard).join(''):'<div class="card sm">Todavía no hay jugadas.</div>'}`;
+},
+cuentas(){
+ const s=stats(),max=Math.max(active().length*s.q,1);
+ const rows=s.ws.slice(-12).reverse().map(w=>{const inn=D.members.filter(m=>isPaid(w,m.id)).length*s.q,out=D.plays.filter(p=>String(p.semana).slice(0,10)===w).reduce((a,p)=>a+(+p.importe||0),0);
+  return `<div class="hist"><span>${wkLabel(w)}</span><div><div class="hb"><i style="width:${Math.min(100,inn/max*100)}%"></i></div><div class="hb" style="margin-top:3px"><u style="width:${Math.min(100,out/max*100)}%"></u></div></div><span style="text-align:right">${eur(inn)}<br><span class="sm">${eur(out)}</span></span></div>`}).join('');
+ const movP=D.movs.filter(x=>!x.miembro);
+ const mvl=l=>l.map(x=>`<div class="mv"><span>${esc(String(x.fecha).slice(8,10)+'/'+String(x.fecha).slice(5,7))} · ${esc(x.concepto)}</span><span class="row" style="flex-wrap:nowrap"><b style="color:${x.importe<0?'var(--red2)':'var(--ok)'}">${x.importe>0?'+':''}${eur(x.importe)}</b>${x.cuota?'':`<button data-delmv="${esc(x.id)}" style="min-height:30px;padding:0 8px" aria-label="Borrar movimiento">×</button>`}</span></div>`).join('');
+ return `<div class="card"><div class="sm">Dinero total de la peña</div><div class="big">${eur(s.total)}</div><div class="sm" style="margin-top:6px">Cuotas sin jugar + fondo de premios + fondos de cada uno</div></div>
+ <div class="pots"><div><span class="sm">Cuotas sin jugar</span><b>${eur(s.caja)}</b><span class="sm">${eur(s.inn)} recaudado − ${eur(s.spent)} jugado</span></div><div><span class="sm">Fondo de premios</span><b>${eur(s.premios)}</b><span class="sm">premios guardados para jugar</span></div><div><span class="sm">Fondos de cada uno</span><b>${eur(s.fondos)}</b><span class="sm">dinero adelantado</span></div></div>
+ <div class="card"><div class="row sp"><h3>Fondo de premios</h3><button class="pri" data-mov="premios">+ Movimiento</button></div>${mvl(movP)||'<p class="sm">Sin movimientos.</p>'}
+ ${s.pb||s.spentP?`<p class="sm">Incluye premios de jugadas al bote (${eur(s.pb)}) y jugadas pagadas con premios (−${eur(s.spentP)}).</p>`:''}</div>
+ <div class="card"><h3 style="margin-bottom:6px">Cada uno</h3>
+ ${s.per.map(o=>`<details class="mem" style="display:block"><summary class="row sp" style="cursor:pointer;list-style:none"><span><b>${esc(o.m.nombre)}</b><br><span class="sm">${o.paid} de ${s.ws.length} semanas pagadas${o.owe>0?` · <span class="debt">debe ${eur(o.owe)}</span>`:''}</span></span><span class="fondo" style="font-size:16px">Fondo ${eur(o.fondo)}</span></summary>
+ <div style="padding:6px 0">${mvl(D.movs.filter(x=>x.miembro===o.m.id))||'<p class="sm">Sin movimientos.</p>'}<button data-mov="${esc(o.m.id)}" style="margin-top:8px">+ Meter o sacar dinero del fondo</button></div></details>`).join('')}
+ ${s.pr?`<p class="sm">Premios repartidos: ${eur(s.pr/Math.max(active().length,1))} por cabeza.</p>`:''}</div>
+ <div class="card"><h3>Últimas semanas</h3><p class="sm" style="margin:2px 0 8px">Barra dorada: recaudado · barra roja: jugado</p>${rows||'<p class="sm">Sin semanas todavía.</p>'}</div>`;
+},
+ajustes(){
+ const c=D.cfg,link=location.origin+location.pathname+'#c='+encodeURIComponent(code);
+ return `<h2>Ajustes de la peña</h2>
+ <div class="card"><h3>Invitar a la peña</h3><p class="sm">Manda este enlace por WhatsApp. Quien lo tenga puede ver y apuntar, así que no lo publiques.</p>
+ <input id="lnk" readonly value="${esc(link)}"><button class="pri full" id="cplink" style="margin-top:8px">Copiar enlace</button></div>
+ <div class="card"><form id="cfgf"><label for="cn">Nombre de la peña</label><input id="cn" value="${esc(c.nombre)}" required>
+ <div class="g2"><div><label for="cq">Cuota semanal (€)</label><input id="cq" type="number" step="0.5" min="0" value="${esc(c.cuota)}"></div><div><label for="cs">Empezamos la semana del</label><input id="cs" type="date" value="${esc(String(c.inicio).slice(0,10))}"></div></div>
+ <button class="pri full" style="margin-top:12px">Guardar</button></form></div>
+ <div class="card"><h3 style="margin-bottom:6px">Participantes (${active().length})</h3>
+ ${active().map(m=>`<div class="mem"><input value="${esc(m.nombre)}" data-ren="${esc(m.id)}" aria-label="Nombre"><button data-del="${esc(m.id)}">Quitar</button></div>`).join('')}
+ <form id="addm" class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="nm" placeholder="Nombre" aria-label="Nuevo participante"><button class="pri" style="flex:none">Añadir</button></form></div>
+ <button class="full" id="salir">Salir de esta peña en este móvil</button>`;
+}
+};
+
+function access(){
+ return `<h2>Entrar en la peña</h2><div class="card"><form id="enter"><label for="ec">Código de la peña</label><input id="ec" autocomplete="off" required><button class="pri full" style="margin-top:12px">Entrar</button></form>
+ <p class="sm">Si te han pasado un enlace, ábrelo y entras directamente.</p></div>
+ <h2>Crear una peña nueva</h2><div class="card"><form id="setf">
+ <label for="sn">Nombre de la peña</label><input id="sn" value="La peña de los 7" required>
+ <div class="g2"><div><label for="sq">Cuota por persona (€/semana)</label><input id="sq" type="number" step="0.5" min="0" value="5"></div><div><label for="ss">Empezamos la semana del</label><input id="ss" type="date" value="${ymd(monday(new Date()))}"></div></div>
+ <label for="sc">Inventa un código de acceso (mín. 8 caracteres)</label><input id="sc" autocomplete="off" minlength="8" required placeholder="Ej. galletas-del-jueves-77">
+ <label for="sm2">Participantes, uno por línea</label><textarea id="sm2" rows="7" placeholder="David&#10;Ana&#10;Luis"></textarea>
+ <button class="pri full" style="margin-top:12px">Crear peña</button></form></div>`;
+}
+
+function render(){
+ $('tabs').innerHTML=D?TABS.map(([k,l])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${l}</button>`).join(''):'';
+ if(!D){$('ttl').textContent='La peña de la lotería';$('sub').textContent='Pagos, jugadas, décimos y bote de la peña';$('app').innerHTML=access();return}
+ $('ttl').textContent=D.cfg.nombre;$('sub').textContent=`${active().length} participantes · ${eur(D.cfg.cuota)} por semana cada uno`;
+ const a=document.activeElement;if(a&&(a.dataset?.ren||a.id==='nm'||a.closest?.('#cfgf')))return;
+ if($('dlg').open)return;
+ $('app').innerHTML=V[tab]();
+}
+
+function openPlay(p){
+ const x=p||{pagado_con:'cuotas',sorteo:DRAWS[0],numeros:'',importe:'',fecha_sorteo:addDays(week,3),estado:'pendiente',premio:'',destino:'bote',notas:'',subido_por:''};
+ const d=$('dlg');
+ d.innerHTML=`<form id="pf" method="dialog"><h2>${p?'Editar jugada':'Nueva jugada'}</h2>
+ <div class="g2"><div><label for="pd">Sorteo</label><select id="pd">${DRAWS.map(o=>`<option ${o===x.sorteo?'selected':''}>${esc(o)}</option>`).join('')}</select></div><div><label for="pdd">Fecha del sorteo</label><input id="pdd" type="date" value="${esc(String(x.fecha_sorteo||'').slice(0,10))}"></div></div>
+ <label for="pn">Números jugados</label><input id="pn" value="${esc(x.numeros)}" placeholder="Ej. 46249 o 3 12 25 31 40 48">
+ <div class="g2"><div><label for="pc">Importe jugado (€)</label><input id="pc" type="number" step="0.5" min="0" value="${esc(x.importe)}"></div><div><label for="pb">Lo ha jugado</label><select id="pb"><option value="">—</option>${active().map(m=>`<option ${m.nombre===x.subido_por?'selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div></div>
+ <label for="pp">Foto del décimo o boleto</label><input id="pp" type="file" accept="image/*" style="padding-top:8px">
+ ${x.foto_path?'<div class="sm">Ya tiene foto; elige otra solo si quieres cambiarla.</div>':''}
+ <div class="g2"><div><label for="ps">Resultado</label><select id="ps">${['pendiente','sin premio','premiado'].map(o=>`<option ${o===x.estado?'selected':''}>${o}</option>`).join('')}</select></div><div><label for="pz">Premio (€)</label><input id="pz" type="number" step="0.01" min="0" value="${esc(x.premio)}"></div></div>
+ <label for="ppc">Se ha pagado con</label><select id="ppc"><option value="cuotas" ${x.pagado_con!=='premios'?'selected':''}>Las cuotas de la semana</option><option value="premios" ${x.pagado_con==='premios'?'selected':''}>El fondo de premios</option></select>
+ <label for="pdst">Si hay premio</label><select id="pdst"><option value="bote" ${x.destino!=='repartido'?'selected':''}>Se queda en el bote</option><option value="repartido" ${x.destino==='repartido'?'selected':''}>Se reparte entre todos</option></select>
+ <label for="pnt">Notas</label><input id="pnt" value="${esc(x.notas)}" placeholder="Administración, serie, fracción…">
+ <div class="row" style="margin-top:14px"><button class="pri" id="psave" value="ok">Guardar</button><button value="cancel" formnovalidate>Cancelar</button>${p?'<button type="button" id="pdel" style="margin-left:auto">Borrar</button>':''}</div></form>`;
+ d._p=p;d.showModal();
+}
+function openMov(target){
+ const isP=target==='premios',m=D.members.find(x=>x.id===target),d=$('dlg');
+ d.innerHTML=`<form id="mf" method="dialog"><h2>${isP?'Fondo de premios':'Fondo de '+esc(m.nombre)}</h2>
+ <label for="mt">Tipo</label><select id="mt"><option value="1">Meter dinero</option><option value="-1">Sacar dinero</option></select>
+ <div class="g2"><div><label for="mi">Importe (€)</label><input id="mi" type="number" step="0.01" min="0" required></div><div><label for="mfe">Fecha</label><input id="mfe" type="date" value="${ymd(new Date())}"></div></div>
+ <label for="mc">Concepto</label><input id="mc" placeholder="${isP?'Premio Bonoloto, jugada extra…':'Adelanta 4 semanas, devolución…'}">
+ <div class="row" style="margin-top:14px"><button class="pri" id="msave">Guardar</button><button value="cancel" formnovalidate>Cancelar</button></div></form>`;
+ d._mt=isP?null:target;d.showModal();
+}
+async function shrink(file){
+ try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.82))}catch(e){return null}
+}
+async function savePlay(){
+ const d=$('dlg'),p=d._p,btn=$('psave');btn.disabled=true;btn.textContent='Guardando…';
+ const datos={sorteo:$('pd').value,fecha_sorteo:$('pdd').value,semana:week,numeros:$('pn').value.trim(),importe:$('pc').value,subido_por:$('pb').value,estado:$('ps').value,premio:$('pz').value,destino:$('pdst').value,pagado_con:$('ppc').value,notas:$('pnt').value.trim(),foto_path:''};
+ const f=$('pp').files[0];
+ if(f){const blob=await shrink(f)||f;const path=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'.jpg';
+  const{error}=await sb.storage.from('boletos').upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:false});
+  if(error){toast('No se pudo subir la foto: '+error.message);btn.disabled=false;btn.textContent='Guardar';return}
+  datos.foto_path=path}
+ busy=false;
+ if(await act('guardar_jugada',{p_id:p?p.id:null,p_datos:datos},'Jugada guardada')){d.close();render()}
+ else{btn.disabled=false;btn.textContent='Guardar'}
+}
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button,img[data-zoom]');if(!b)return;const ds=b.dataset;
+ if(ds.tab){tab=ds.tab;render();scrollTo(0,0);return}
+ if(ds.wk){week=addDays(week,+ds.wk);render();return}
+ if(ds.pay){b.disabled=true;await act('marcar_pago',{p_semana:week,p_miembro:ds.pay,p_pagado:true,p_con_fondo:false});return}
+ if(ds.payf){b.disabled=true;await act('marcar_pago',{p_semana:week,p_miembro:ds.payf,p_pagado:true,p_con_fondo:true},'Descontado del fondo');return}
+ if(ds.unpay){if(ds.sure){b.disabled=true;await act('marcar_pago',{p_semana:week,p_miembro:ds.unpay,p_pagado:false,p_con_fondo:false},'Pago quitado')}else{ds.sure=1;b.textContent='¿Quitar pago?'}return}
+ if(ds.mov){openMov(ds.mov);return}
+ if(b.id==='msave'){e.preventDefault();const imp=Math.abs(+$('mi').value||0)*(+$('mt').value);if(!imp){toast('Pon un importe');return}
+  if(await act('movimiento_fondo',{p_miembro:$('dlg')._mt,p_importe:imp,p_concepto:$('mc').value,p_fecha:$('mfe').value||null},'Movimiento guardado')){$('dlg').close();render()}return}
+ if(ds.delmv){if(ds.sure)await act('borrar_movimiento',{p_id:ds.delmv},'Movimiento borrado');else{ds.sure=1;b.textContent='¿Borrar?'}return}
+ if(b.id==='allpaid'){b.disabled=true;for(const m of active())if(!isPaid(week,m.id)){try{await rpc('marcar_pago',{p_codigo:code,p_semana:week,p_miembro:m.id,p_pagado:true,p_con_fondo:false})}catch(x){toast(errMsg(x))}}await load();toast('Todos marcados');return}
+ if(ds.add){openPlay(null);return}
+ if(ds.edit){openPlay(D.plays.find(p=>p.id===ds.edit));return}
+ if(b.id==='psave'){e.preventDefault();savePlay();return}
+ if(b.id==='pdel'){if(ds.sure){if(await act('borrar_jugada',{p_id:$('dlg')._p.id},'Jugada borrada')){$('dlg').close();render()}}else{ds.sure=1;b.textContent='¿Seguro? Pulsa otra vez'}return}
+ if(ds.zoom){const z=$('zoom');z.innerHTML=`<img src="${esc(photoUrl(ds.zoom))}" alt="Foto del boleto"><div class="in"><form method="dialog"><button class="full">Cerrar</button></form></div>`;z.showModal();return}
+ if(ds.del){if(ds.sure)await act('quitar_miembro',{p_id:ds.del},'Participante quitado');else{ds.sure=1;b.textContent='¿Seguro?'}return}
+ if(b.id==='cplink'){const v=$('lnk').value;try{await navigator.clipboard.writeText(v);toast('Enlace copiado')}catch(x){$('lnk').select();toast('Mantén pulsado para copiar')}return}
+ if(b.id==='salir'){LS.set('pena_codigo',null);code=null;D=null;render();return}
+});
+document.addEventListener('submit',async e=>{
+ const f=e.target;
+ if(f.id==='mf'){if(e.submitter&&e.submitter.value==='cancel'){setTimeout(render,0);return}e.preventDefault();$('msave').click();return}
+ if(f.id==='pf'){if(e.submitter&&e.submitter.value==='cancel'){setTimeout(render,0);return}e.preventDefault();savePlay();return}
+ e.preventDefault();
+ if(f.id==='enter'){code=$('ec').value.trim();LS.set('pena_codigo',code);await load();return}
+ if(f.id==='setf'){
+  const names=$('sm2').value.split(/\n|,/).map(s=>s.trim()).filter(Boolean),c=$('sc').value.trim();
+  if(!names.length){toast('Escribe al menos un participante');return}
+  try{await rpc('crear_pena',{p_nombre:$('sn').value,p_cuota:+$('sq').value||0,p_inicio:$('ss').value||ymd(new Date()),p_codigo:c,p_miembros:names});
+   code=c;LS.set('pena_codigo',c);tab='ajustes';await load();toast('¡Peña creada! Copia el enlace para invitar')}catch(x){toast(errMsg(x))}
+  return}
+ if(f.id==='cfgf'){document.activeElement?.blur();await act('guardar_pena',{p_nombre:$('cn').value,p_cuota:+$('cq').value||0,p_inicio:$('cs').value||null},'Guardado');return}
+ if(f.id==='addm'){const n=$('nm').value.trim();if(!n)return;$('nm').blur();await act('guardar_miembro',{p_id:null,p_nombre:n},n+' añadido');return}
+});
+document.addEventListener('change',async e=>{
+ const t=e.target;
+ if(t.dataset?.ren){const m=D.members.find(x=>x.id===t.dataset.ren),n=t.value.trim();t.blur();if(m&&n&&n!==m.nombre)await act('guardar_miembro',{p_id:m.id,p_nombre:n},'Nombre cambiado');else render()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&code)load()});
+setInterval(()=>{if(!document.hidden&&code&&!busy)load()},30000);
+load();
+}
+</script>
+</body>
+</html>
