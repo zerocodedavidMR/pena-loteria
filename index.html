@@ -87,6 +87,9 @@ h2{font-size:22px;font-weight:900;margin:0 0 12px}h3{font-size:17px;font-weight:
 .ocrbox{border:1px solid var(--line,#e5d5d5);border-radius:12px;padding:10px;margin-top:8px;background:#fff8e6}
 .ocrbox pre{white-space:pre-wrap;font:600 15px/1.4 ui-monospace,monospace;margin:6px 0}
 .auto{outline:2px solid #e0a800;outline-offset:1px}
+body.ro [data-add],body.ro [data-addres=""],body.ro [data-del],body.ro [data-delmv],body.ro [data-delres],body.ro [data-mov],body.ro [data-noprize],body.ro [data-setprize],body.ro [data-edit],body.ro #allpaid{display:none!important}
+body.ro [data-addres]{pointer-events:none}
+.robar{background:#fff3cd;color:#5c4400;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -124,7 +127,7 @@ const sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persi
 // El código puede venir en el enlace: https://.../#c=CODIGO
 let code=LS.get('pena_codigo');
 const hm=location.hash.match(/^#c=(.+)$/);
-if(hm){code=decodeURIComponent(hm[1]);LS.set('pena_codigo',code);history.replaceState(null,'',location.pathname+location.search)}
+if(hm){const c=decodeURIComponent(hm[1]);LS.set('pena_lectura',c);if(!(code&&LS.get('pena_admin')==='1')){code=c;LS.set('pena_codigo',c)}history.replaceState(null,'',location.pathname+location.search)}
 
 let D=null,tab='semana',week=ymd(monday(new Date())),busy=false;
 const TABS=[['semana','Semana'],['jugadas','Jugadas'],['resultados','Resultados'],['cuentas','Cuentas'],['ajustes','Ajustes']];
@@ -139,7 +142,7 @@ async function load(){
   const hoy=ymd(new Date());
   if(cobradoHoy!==hoy){try{await rpc('cobrar_semanas',{p_codigo:code});cobradoHoy=hoy}catch(e){if(/incorrecto/i.test(errMsg(e)))throw e}}
   const s=await rpc('estado_pena',{p_codigo:code});
-  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[],res:s.resultados||[]};
+  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[],res:s.resultados||[],admin:s.es_admin!==false,hayAdmin:!!s.hay_admin};LS.set('pena_admin',D.admin&&D.hayAdmin?'1':null);if(!(D.admin&&D.hayAdmin))LS.set('pena_lectura',code);
   (s.pagos||[]).forEach(p=>D.pay[String(p.semana).slice(0,10)+'_'+p.miembro]=p.con_fondo?'fondo':'efectivo');
   render();
  }catch(e){
@@ -276,10 +279,19 @@ cuentas(){
  <div class="card"><h3>Últimas semanas</h3><p class="sm" style="margin:2px 0 8px">Barra dorada: recaudado · barra roja: jugado</p>${rows||'<p class="sm">Sin semanas todavía.</p>'}</div>`;
 },
 ajustes(){
- const c=D.cfg,link=location.origin+location.pathname+'#c='+encodeURIComponent(code);
- return `<h2>Ajustes de la peña</h2>
- <div class="card"><h3>Invitar a la peña</h3><p class="sm">Manda este enlace por WhatsApp. Quien lo tenga puede ver y apuntar, así que no lo publiques.</p>
- <input id="lnk" readonly value="${esc(link)}"><button class="pri full" id="cplink" style="margin-top:8px">Copiar enlace</button></div>
+ const c=D.cfg,lect=LS.get('pena_lectura'),link=lect?location.origin+location.pathname+'#c='+encodeURIComponent(lect):'';
+ const invitar=`<div class="card"><h3>Invitar a la peña</h3>${link?`<p class="sm">Manda este enlace por WhatsApp. Con él se puede <b>ver</b> todo${D.hayAdmin?', pero no cambiar nada':''}.</p>
+ <input id="lnk" readonly value="${esc(link)}"><button class="pri full" id="cplink" style="margin-top:8px">Copiar enlace</button>`:'<p class="sm">Para tener aquí el enlace de invitación, abre una vez en este móvil el enlace que tiene todo el mundo.</p>'}</div>`;
+ const adminCard=!D.hayAdmin?`<div class="card"><h3>Administrador</h3><p class="sm">Ahora mismo cualquiera con el enlace puede cambiar cosas. Crea un código de administrador <b>que solo sepas tú</b>: a partir de ese momento el enlace de todos será solo de lectura y solo podrá cambiar cosas quien entre con este código.</p>
+ <form id="admf"><label for="ac1">Código de administrador (mín. 8 caracteres)</label><input id="ac1" type="password" autocomplete="new-password" minlength="8" required>
+ <label for="ac2">Repítelo</label><input id="ac2" type="password" autocomplete="new-password" minlength="8" required>
+ <button class="pri full" style="margin-top:12px">Crear código de administrador</button></form><p class="sm">Apúntalo en un sitio seguro. Si lo pierdes, se puede cambiar desde Supabase.</p></div>`
+ :D.admin?`<div class="card"><h3>Administrador</h3><p class="sm">Has entrado como <b>administrador</b> en este móvil. No compartas tu código; para invitar usa el enlace de arriba.</p></div>`
+ :`<div class="card"><h3>¿Eres el administrador?</h3><form id="adme"><label for="ae">Código de administrador</label><input id="ae" type="password" autocomplete="current-password" required><button class="pri full" style="margin-top:12px">Entrar como administrador</button></form></div>`;
+ if(!D.admin)return `<h2>Ajustes de la peña</h2>${invitar}
+ <div class="card"><h3 style="margin-bottom:6px">Participantes (${active().length})</h3>${active().map(m=>`<div class="mem"><span>${esc(m.nombre)}</span></div>`).join('')}</div>
+ ${adminCard}<button class="full" id="salir">Salir de esta peña en este móvil</button>`;
+ return `<h2>Ajustes de la peña</h2>${invitar}${adminCard}
  <div class="card"><form id="cfgf"><label for="cn">Nombre de la peña</label><input id="cn" value="${esc(c.nombre)}" required>
  <div class="g2"><div><label for="cq">Cuota semanal (€)</label><input id="cq" type="number" step="0.5" min="0" value="${esc(c.cuota)}"></div><div><label for="cs">Empezamos la semana del</label><input id="cs" type="date" value="${esc(String(c.inicio).slice(0,10))}"></div></div>
  <button class="pri full" style="margin-top:12px">Guardar</button></form></div>
@@ -304,10 +316,11 @@ function access(){
 function render(){
  $('tabs').innerHTML=D?TABS.map(([k,l])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${l}</button>`).join(''):'';
  if(!D){$('ttl').textContent='La peña de la lotería';$('sub').textContent='Pagos, jugadas, décimos y bote de la peña';$('app').innerHTML=access();return}
+ document.body.classList.toggle('ro',!D.admin);
  $('ttl').textContent=D.cfg.nombre;$('sub').textContent=`${active().length} participantes · ${eur(D.cfg.cuota)} por semana cada uno`;
  const a=document.activeElement;if(a&&(a.dataset?.ren||a.id==='nm'||a.closest?.('#cfgf')))return;
  if($('dlg').open)return;
- $('app').innerHTML=V[tab]();
+ $('app').innerHTML=(D.admin?'':'<div class="robar">👀 Modo solo lectura: puedes verlo todo, pero solo el administrador apunta y cambia cosas.</div>')+V[tab]();
 }
 
 function openPlay(p){
@@ -503,6 +516,7 @@ async function savePlay(){
 
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button,img[data-zoom]');if(!b)return;const ds=b.dataset;
+ if(D&&!D.admin&&(ds.add||ds.addres!=null||ds.del||ds.delmv||ds.delres||ds.mov||ds.noprize||ds.setprize||ds.edit||b.id==='allpaid')){e.preventDefault();toast('Solo el administrador puede cambiar cosas');return}
  if(ds.ocrok){e.preventDefault();rellenarOcr();return}
  if(ds.ocrno){e.preventDefault();$('dlg')._ocr=null;$('ocr').innerHTML='';return}
  if(ds.tab){tab=ds.tab;render();scrollTo(0,0);return}
@@ -529,7 +543,7 @@ document.addEventListener('click',async e=>{
  if(ds.zoom){const z=$('zoom');z.innerHTML=`<img src="${esc(photoUrl(ds.zoom))}" alt="Foto del boleto"><div class="in"><form method="dialog"><button class="full">Cerrar</button></form></div>`;z.showModal();return}
  if(ds.del){if(ds.sure)await act('quitar_miembro',{p_id:ds.del},'Participante quitado');else{ds.sure=1;b.textContent='¿Seguro?'}return}
  if(b.id==='cplink'){const v=$('lnk').value;try{await navigator.clipboard.writeText(v);toast('Enlace copiado')}catch(x){$('lnk').select();toast('Mantén pulsado para copiar')}return}
- if(b.id==='salir'){LS.set('pena_codigo',null);code=null;D=null;render();return}
+ if(b.id==='salir'){LS.set('pena_codigo',null);LS.set('pena_admin',null);code=null;D=null;render();return}
 });
 document.addEventListener('submit',async e=>{
  const f=e.target;
@@ -545,6 +559,10 @@ document.addEventListener('submit',async e=>{
    code=c;LS.set('pena_codigo',c);tab='ajustes';await load();toast('¡Peña creada! Copia el enlace para invitar')}catch(x){toast(errMsg(x))}
   return}
  if(f.id==='cfgf'){document.activeElement?.blur();await act('guardar_pena',{p_nombre:$('cn').value,p_cuota:+$('cq').value||0,p_inicio:$('cs').value||null},'Guardado');return}
+ if(f.id==='admf'){const a=$('ac1').value.trim(),b2=$('ac2').value.trim();if(a!==b2){toast('Los dos códigos no coinciden');return}
+  try{await rpc('crear_codigo_admin',{p_codigo:code,p_nuevo:a});LS.set('pena_lectura',code);code=a;LS.set('pena_codigo',a);await load();toast('Ya eres el administrador. El enlace de los demás es solo de lectura')}catch(x){toast(errMsg(x))}return}
+ if(f.id==='adme'){const a=$('ae').value.trim();if(!a)return;const prev=code;code=a;
+  try{const s2=await rpc('estado_pena',{p_codigo:a});if(!s2.es_admin)throw new Error('Ese no es el código de administrador');LS.set('pena_lectura',prev);LS.set('pena_codigo',a);await load();toast('Has entrado como administrador')}catch(x){code=prev;toast(/incorrecto/i.test(errMsg(x))?'Ese no es el código de administrador':errMsg(x))}return}
  if(f.id==='addm'){const n=$('nm').value.trim();if(!n)return;$('nm').blur();await act('guardar_miembro',{p_id:null,p_nombre:n},n+' añadido');return}
 });
 document.addEventListener('change',async e=>{
