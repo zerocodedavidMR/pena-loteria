@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>La peña de la lotería</title>
-<meta name="theme-color" content="#c8102e">
+<meta name="theme-color" content="#a30c24">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=Abril+Fatface&display=swap" rel="stylesheet">
 <script>
 /* ====== CONFIGURACIÓN: pega aquí los datos de tu proyecto Supabase ======
    Supabase > Project Settings > API (o "Connect"):
@@ -28,9 +28,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 input,select,textarea{min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);width:100%}
 textarea{padding:10px 12px}
 h1,h2,h3{line-height:1.08;margin:0}
-header{background:var(--red);color:#fff}
-.hd{max-width:760px;margin:0 auto;padding:20px 16px 0}
-.hd h1{font-size:clamp(28px,6vw,40px);font-weight:900;letter-spacing:-.5px}
+header{position:relative;overflow:clip;color:#fff;background:
+ radial-gradient(circle at 12px 12px,rgba(0,0,0,.16) 5px,transparent 6px) 0 0/34px 34px,
+ radial-gradient(circle at 29px 29px,rgba(0,0,0,.16) 5px,transparent 6px) 0 0/34px 34px,
+ linear-gradient(160deg,#d4142f 0%,#a30c24 70%,#7a0a1b 100%)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;pointer-events:none;
+ background:radial-gradient(circle at 10px 0,transparent 9px,var(--gold) 10px,var(--gold) 11px,transparent 12px) 0 0/20px 10px repeat-x;opacity:.9}
+.guit{position:absolute;right:6px;top:4px;width:84px;height:110px;transform:rotate(22deg);cursor:pointer;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));z-index:3;pointer-events:none}
+.guit *{pointer-events:visiblePainted}
+.notas{position:absolute;inset:0;pointer-events:none}
+.notas span{position:absolute;color:rgba(255,215,90,.85);font-size:22px;animation:flota 6s ease-in-out infinite;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.notas span:nth-child(1){right:80px;top:6px;animation-delay:0s}
+.notas span:nth-child(2){right:76px;top:70px;font-size:17px;animation-delay:1.5s}
+.notas span:nth-child(3){right:4px;top:62px;font-size:26px;animation-delay:3s}
+.notas span:nth-child(4){right:10px;top:92px;font-size:15px;animation-delay:4.2s}
+@keyframes flota{0%,100%{transform:translateY(0) rotate(-8deg);opacity:.55}50%{transform:translateY(-10px) rotate(8deg);opacity:1}}
+@media (prefers-reduced-motion:reduce){.notas span{animation:none}}
+.hd{position:relative;max-width:760px;margin:0 auto;padding:20px 16px 0}
+.hd h1{font-family:'Abril Fatface',Georgia,serif;font-weight:400;font-size:clamp(30px,7vw,44px);letter-spacing:.3px;text-shadow:0 2px 0 rgba(0,0,0,.25);padding-right:96px;position:relative;z-index:2}
+.hd p{position:relative;z-index:2;padding-right:96px}
+.tabs{position:relative;z-index:2}
 .hd p{margin:2px 0 0;color:#ffd9df;font-size:14px}
 .tabs{display:flex;gap:4px;overflow-x:auto;margin-top:14px;min-height:6px}
 .tabs button{flex:none;background:none;border:0;color:#ffd9df;border-radius:12px 12px 0 0}
@@ -94,6 +111,17 @@ body.ro [data-addres]{pointer-events:none}
 </head>
 <body>
 <header><div class="hd">
+  <div class="notas" aria-hidden="true"><span>♪</span><span>♫</span><span>♬</span><span>♪</span></div>
+  <svg class="guit" id="guit" viewBox="0 0 100 130" aria-hidden="true">
+   <rect x="45" y="2" width="10" height="16" rx="3" fill="#3b1d0e"/>
+   <circle cx="44" cy="6" r="2" fill="#f2b705"/><circle cx="44" cy="12" r="2" fill="#f2b705"/><circle cx="56" cy="6" r="2" fill="#f2b705"/><circle cx="56" cy="12" r="2" fill="#f2b705"/>
+   <rect x="46.5" y="16" width="7" height="50" fill="#5a2e14"/>
+   <g stroke="#e7c27a" stroke-width=".6"><line x1="47" y1="20" x2="53" y2="20"/><line x1="47" y1="28" x2="53" y2="28"/><line x1="47" y1="35" x2="53" y2="35"/><line x1="47" y1="42" x2="53" y2="42"/><line x1="47" y1="48" x2="53" y2="48"/><line x1="47" y1="54" x2="53" y2="54"/></g>
+   <path d="M50 58c-14 0-22 7-22 17 0 6 4 9 4 12s-8 7-8 18c0 13 12 22 26 22s26-9 26-22c0-11-8-15-8-18s4-6 4-12c0-10-8-17-22-17z" fill="#d9902f" stroke="#7a3f12" stroke-width="2"/>
+   <circle cx="50" cy="88" r="8" fill="#2a1408"/><circle cx="50" cy="88" r="10.5" fill="none" stroke="#7a0a1b" stroke-width="1.6"/>
+   <rect x="40" y="108" width="20" height="4" rx="1.5" fill="#3b1d0e"/>
+   <g stroke="#f6ecd2" stroke-width=".5"><line x1="47.6" y1="16" x2="47.6" y2="110"/><line x1="48.9" y1="16" x2="48.9" y2="110"/><line x1="50.2" y1="16" x2="50.2" y2="110"/><line x1="51.5" y1="16" x2="51.5" y2="110"/><line x1="52.8" y1="16" x2="52.8" y2="110"/></g>
+  </svg>
   <h1 id="ttl">La peña de la lotería</h1>
   <p id="sub">Pagos, jugadas, décimos y bote de la peña</p>
   <nav class="tabs" id="tabs"></nav>
@@ -290,8 +318,8 @@ ajustes(){
  :`<div class="card"><h3>¿Eres el administrador?</h3><form id="adme"><label for="ae">Código de administrador</label><input id="ae" type="password" autocomplete="current-password" required><button class="pri full" style="margin-top:12px">Entrar como administrador</button></form></div>`;
  if(!D.admin)return `<h2>Ajustes de la peña</h2>${invitar}
  <div class="card"><h3 style="margin-bottom:6px">Participantes (${active().length})</h3>${active().map(m=>`<div class="mem"><span>${esc(m.nombre)}</span></div>`).join('')}</div>
- ${adminCard}<button class="full" id="salir">Salir de esta peña en este móvil</button>`;
- return `<h2>Ajustes de la peña</h2>${invitar}${adminCard}
+ <button class="full" id="salir">Salir de esta peña en este móvil</button>`;
+ return `<h2>Ajustes de la peña</h2>${invitar}${D.hayAdmin?adminCard:''}
  <div class="card"><form id="cfgf"><label for="cn">Nombre de la peña</label><input id="cn" value="${esc(c.nombre)}" required>
  <div class="g2"><div><label for="cq">Cuota semanal (€)</label><input id="cq" type="number" step="0.5" min="0" value="${esc(c.cuota)}"></div><div><label for="cs">Empezamos la semana del</label><input id="cs" type="date" value="${esc(String(c.inicio).slice(0,10))}"></div></div>
  <button class="pri full" style="margin-top:12px">Guardar</button></form></div>
@@ -433,6 +461,20 @@ function leerResguardo(txt){
  return {juego,apuestas,dudosas,reintegro,importe,fecha_sorteo,fecha_inicio,fechaDudosa,esperadas};
 }
 
+// Panel oculto del administrador: se abre tocando 5 veces la guitarra
+let toques=0,toqueT=0;
+function panelAdmin(){
+ if(!D)return;const d=$('dlg');let h;
+ if(!D.hayAdmin)h=`<h2>Crear administrador</h2><p class="sm">Inventa un código que <b>solo sepas tú</b>. A partir de ese momento, el enlace de todos será solo de lectura.</p>
+  <form id="admf"><label for="ac1">Código de administrador (mín. 8 caracteres)</label><input id="ac1" type="password" autocomplete="new-password" minlength="8" required>
+  <label for="ac2">Repítelo</label><input id="ac2" type="password" autocomplete="new-password" minlength="8" required>
+  <div class="row" style="margin-top:12px"><button class="pri">Crear</button><button type="button" data-cerrar="1">Cancelar</button></div></form>`;
+ else if(!D.admin)h=`<h2>Entrar como administrador</h2><form id="adme"><label for="ae">Código de administrador</label><input id="ae" type="password" autocomplete="current-password" required>
+  <div class="row" style="margin-top:12px"><button class="pri">Entrar</button><button type="button" data-cerrar="1">Cancelar</button></div></form>`;
+ else h=`<h2>Modo administrador</h2><p class="sm">Ya estás como administrador en este móvil.</p>
+  <div class="row" style="margin-top:12px"><button type="button" id="admout">Pasar a solo lectura</button><button type="button" data-cerrar="1">Cerrar</button></div>`;
+ d.innerHTML='<div class="in">'+h.replace(/<form id="(adm[fe])">/,'<form id="$1" style="padding:0">')+'</div>';d._p=null;d.showModal();
+}
 // Lectura del resguardo en el propio móvil (Tesseract.js, sin enviar la foto a ningún servicio)
 let ocrWorker=null;
 function cargarTesseract(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('No se pudo cargar el lector'));document.head.appendChild(sc)})}
@@ -515,7 +557,10 @@ async function savePlay(){
 }
 
 document.addEventListener('click',async e=>{
+ if(e.target.closest('#guit')){const n=Date.now();toques=n-toqueT<1500?toques+1:1;toqueT=n;if(toques>=5){toques=0;panelAdmin()}return}
  const b=e.target.closest('button,img[data-zoom]');if(!b)return;const ds=b.dataset;
+ if(ds.cerrar){$('dlg').close();render();return}
+ if(b.id==='admout'){const l=LS.get('pena_lectura');if(!l){toast('Abre primero el enlace de la peña en este móvil');return}code=l;LS.set('pena_codigo',l);LS.set('pena_admin',null);$('dlg').close();await load();toast('Ahora estás en solo lectura');return}
  if(D&&!D.admin&&(ds.add||ds.addres!=null||ds.del||ds.delmv||ds.delres||ds.mov||ds.noprize||ds.setprize||ds.edit||b.id==='allpaid')){e.preventDefault();toast('Solo el administrador puede cambiar cosas');return}
  if(ds.ocrok){e.preventDefault();rellenarOcr();return}
  if(ds.ocrno){e.preventDefault();$('dlg')._ocr=null;$('ocr').innerHTML='';return}
@@ -560,9 +605,9 @@ document.addEventListener('submit',async e=>{
   return}
  if(f.id==='cfgf'){document.activeElement?.blur();await act('guardar_pena',{p_nombre:$('cn').value,p_cuota:+$('cq').value||0,p_inicio:$('cs').value||null},'Guardado');return}
  if(f.id==='admf'){const a=$('ac1').value.trim(),b2=$('ac2').value.trim();if(a!==b2){toast('Los dos códigos no coinciden');return}
-  try{await rpc('crear_codigo_admin',{p_codigo:code,p_nuevo:a});LS.set('pena_lectura',code);code=a;LS.set('pena_codigo',a);await load();toast('Ya eres el administrador. El enlace de los demás es solo de lectura')}catch(x){toast(errMsg(x))}return}
+  try{await rpc('crear_codigo_admin',{p_codigo:code,p_nuevo:a});LS.set('pena_lectura',code);code=a;LS.set('pena_codigo',a);$('dlg').close();await load();toast('Ya eres el administrador. El enlace de los demás es solo de lectura')}catch(x){toast(errMsg(x))}return}
  if(f.id==='adme'){const a=$('ae').value.trim();if(!a)return;const prev=code;code=a;
-  try{const s2=await rpc('estado_pena',{p_codigo:a});if(!s2.es_admin)throw new Error('Ese no es el código de administrador');LS.set('pena_lectura',prev);LS.set('pena_codigo',a);await load();toast('Has entrado como administrador')}catch(x){code=prev;toast(/incorrecto/i.test(errMsg(x))?'Ese no es el código de administrador':errMsg(x))}return}
+  try{const s2=await rpc('estado_pena',{p_codigo:a});if(!s2.es_admin)throw new Error('Ese no es el código de administrador');LS.set('pena_lectura',prev);LS.set('pena_codigo',a);$('dlg').close();await load();toast('Has entrado como administrador')}catch(x){code=prev;toast(/incorrecto/i.test(errMsg(x))?'Ese no es el código de administrador':errMsg(x))}return}
  if(f.id==='addm'){const n=$('nm').value.trim();if(!n)return;$('nm').blur();await act('guardar_miembro',{p_id:null,p_nombre:n},n+' añadido');return}
 });
 document.addEventListener('change',async e=>{
