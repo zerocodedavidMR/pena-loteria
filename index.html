@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>La peña de la lotería</title>
 <meta name="theme-color" content="#a30c24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="La peña">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=Abril+Fatface&display=swap" rel="stylesheet">
 <script>
@@ -155,7 +162,7 @@ const sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persi
 // El código puede venir en el enlace: https://.../#c=CODIGO
 let code=LS.get('pena_codigo');
 const hm=location.hash.match(/^#c=(.+)$/);
-if(hm){const c=decodeURIComponent(hm[1]);LS.set('pena_lectura',c);if(!(code&&LS.get('pena_admin')==='1')){code=c;LS.set('pena_codigo',c)}history.replaceState(null,'',location.pathname+location.search)}
+if(hm){const c=decodeURIComponent(hm[1]);LS.set('pena_lectura',c);if(!(code&&LS.get('pena_admin')==='1')){code=c;LS.set('pena_codigo',c)}}
 
 let D=null,tab='semana',week=ymd(monday(new Date())),busy=false;
 const TABS=[['semana','Semana'],['jugadas','Jugadas'],['resultados','Resultados'],['cuentas','Cuentas'],['ajustes','Ajustes']];
@@ -170,7 +177,7 @@ async function load(){
   const hoy=ymd(new Date());
   if(cobradoHoy!==hoy){try{await rpc('cobrar_semanas',{p_codigo:code});cobradoHoy=hoy}catch(e){if(/incorrecto/i.test(errMsg(e)))throw e}}
   const s=await rpc('estado_pena',{p_codigo:code});
-  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[],res:s.resultados||[],admin:s.es_admin!==false,hayAdmin:!!s.hay_admin};LS.set('pena_admin',D.admin&&D.hayAdmin?'1':null);if(!(D.admin&&D.hayAdmin))LS.set('pena_lectura',code);
+  D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[],res:s.resultados||[],admin:s.es_admin!==false,hayAdmin:!!s.hay_admin};LS.set('pena_admin',D.admin&&D.hayAdmin?'1':null);if(!(D.admin&&D.hayAdmin))LS.set('pena_lectura',code);{const l=LS.get('pena_lectura');const want=l?'#c='+encodeURIComponent(l):'';if(location.hash!==want)history.replaceState(null,'',location.pathname+location.search+want)}
   (s.pagos||[]).forEach(p=>D.pay[String(p.semana).slice(0,10)+'_'+p.miembro]=p.con_fondo?'fondo':'efectivo');
   render();
  }catch(e){
@@ -588,7 +595,7 @@ document.addEventListener('click',async e=>{
  if(ds.zoom){const z=$('zoom');z.innerHTML=`<img src="${esc(photoUrl(ds.zoom))}" alt="Foto del boleto"><div class="in"><form method="dialog"><button class="full">Cerrar</button></form></div>`;z.showModal();return}
  if(ds.del){if(ds.sure)await act('quitar_miembro',{p_id:ds.del},'Participante quitado');else{ds.sure=1;b.textContent='¿Seguro?'}return}
  if(b.id==='cplink'){const v=$('lnk').value;try{await navigator.clipboard.writeText(v);toast('Enlace copiado')}catch(x){$('lnk').select();toast('Mantén pulsado para copiar')}return}
- if(b.id==='salir'){LS.set('pena_codigo',null);LS.set('pena_admin',null);code=null;D=null;render();return}
+ if(b.id==='salir'){LS.set('pena_codigo',null);LS.set('pena_admin',null);LS.set('pena_lectura',null);history.replaceState(null,'',location.pathname+location.search);code=null;D=null;render();return}
 });
 document.addEventListener('submit',async e=>{
  const f=e.target;
