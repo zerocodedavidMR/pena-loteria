@@ -138,7 +138,7 @@ async function load(){
   const s=await rpc('estado_pena',{p_codigo:code});
   D={cfg:s.pena,members:s.miembros||[],pay:{},plays:s.jugadas||[],movs:s.movimientos||[],res:s.resultados||[]};
   (s.pagos||[]).forEach(p=>D.pay[String(p.semana).slice(0,10)+'_'+p.miembro]=p.con_fondo?'fondo':'efectivo');
-  render();setTimeout(autoResultados,500);
+  render();
  }catch(e){
   if(/incorrecto/i.test(errMsg(e))){LS.set('pena_codigo',null);code=null;D=null;render();toast('Ese código de peña no existe')}
   else{if(!D)$('app').innerHTML=`<div class="card">No se pudo cargar la peña: ${esc(errMsg(e))}</div>`;}
@@ -252,9 +252,9 @@ resultados(){
  const rs=[...D.res].sort((x,y)=>y.fecha.localeCompare(x.fecha));
  const balls=r=>r.numeros.map(n=>`<span class="ball">${pad(n)}</span>`).join('')+(r.complementario!=null?`<span class="ball c" title="Complementario / clave">${pad(r.complementario)}</span>`:'')+(r.estrellas||[]).map(n=>`<span class="ball s">${pad(n)}</span>`).join('');
  return `<div class="row sp" style="margin-bottom:12px"><h2 style="margin:0">Resultados</h2><button class="pri" data-addres="">+ Añadir resultado</button></div>
- <div class="card"><b>Cómo funciona:</b> la app intenta traer sola los resultados de la web oficial al abrirla. Si alguno no llega, apúntalo con un toque y la app comprueba sola todas las apuestas de la peña.${autoEstado?`<div class="sm" style="margin-top:6px"><b>${esc(autoEstado)}</b></div>`:''} Los resultados oficiales están en <a href="https://www.loteriasyapuestas.es/es/resultados" target="_blank" rel="noopener">loteriasyapuestas.es</a>.
- ${pend.length?`<div style="margin-top:10px"><b>Faltan por apuntar:</b><div class="need">${pend.map(([so,d])=>`<button data-addres="${esc(so)}|${d}">${esc(so)} · ${parse(d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}</button>`).join('')}</div></div>`:'<div class="sm" style="margin-top:8px">No falta ningún resultado de las jugadas apuntadas.</div>'}</div>
- <div class="card">${rs.length?rs.map(r=>`<div class="res"><div><b>${esc(r.sorteo)}</b> · ${parse(r.fecha).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}<div>${balls(r)}${r.reintegro!=null?` <span class="sm">R ${r.reintegro}</span>`:''}</div></div><button data-delres="${esc(r.id)}" style="min-height:36px">Borrar</button></div>`).join(''):'<p class="sm">Todavía no hay resultados apuntados.</p>'}</div>`;
+ <div class="card"><b>Cómo funciona:</b> los resultados se apuntan <b>solos</b> cada noche, entre media hora y una hora después de cada sorteo, y la app comprueba sola todas las apuestas de la peña. Si alguno tardara en llegar, puedes apuntarlo a mano con un toque. Los resultados oficiales están en <a href="https://www.loteriasyapuestas.es/es/resultados" target="_blank" rel="noopener">loteriasyapuestas.es</a>.
+ ${pend.length?`<div style="margin-top:10px"><b>Pendientes (llegarán solos tras el sorteo):</b><div class="need">${pend.map(([so,d])=>`<button data-addres="${esc(so)}|${d}">${esc(so)} · ${parse(d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}</button>`).join('')}</div></div>`:'<div class="sm" style="margin-top:8px">No falta ningún resultado de las jugadas apuntadas.</div>'}</div>
+ <div class="card">${rs.length?rs.map(r=>`<div class="res"><div><b>${esc(r.sorteo)}</b> · ${parse(r.fecha).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}<div>${balls(r)}${r.reintegro!=null?` <span class="sm">R ${r.reintegro}</span>`:''}</div>${r.origen==='auto'?'<div class="sm">Apuntado solo</div>':''}</div><button data-delres="${esc(r.id)}" style="min-height:36px">Borrar</button></div>`).join(''):'<p class="sm">Todavía no hay resultados apuntados.</p>'}</div>`;
 },
 cuentas(){
  const s=stats(),max=Math.max(active().length*s.q,1);
@@ -378,36 +378,6 @@ document.addEventListener('keydown',e=>{const t=e.target;if(!t.closest?.('#rbox'
  else if(e.key==='Backspace'&&!t.value&&i>0){e.preventDefault();ins[i-1].focus()}});
 document.addEventListener('paste',e=>{const t=e.target;if(!t.closest?.('#rbox'))return;const txt=(e.clipboardData||window.clipboardData)?.getData('text')||'';const ds=txt.match(/\d+/g)||[];if(ds.length<2)return;e.preventDefault();
  const ins=[...$('rbox').querySelectorAll('input')],i=ins.indexOf(t);ds.forEach((n,k)=>{if(ins[i+k])ins[i+k].value=String(+n)});(ins[i+ds.length]||ins[ins.length-1]).focus()});
-
-// Búsqueda automática de resultados en la web oficial (desde el móvil de quien abre la app)
-const LAE_ID={'Bonoloto':'BONO','La Primitiva':'LAPR','Euromillones':'EMIL','El Gordo de la Primitiva':'ELGR'};
-let autoEstado='',autoIntento=0;
-function pendientes(){const pend=[],hoy=ymd(new Date()),h=new Date().getHours();
- D.plays.forEach(p=>{const c=comprobar(p);if(c)c.faltan.forEach(d=>{if((d<hoy||h>=23)&&!pend.some(x=>x[0]===p.sorteo&&x[1]===d))pend.push([p.sorteo,d])})});return pend}
-function leerCombinacion(so,txt){const J=JUEGOS[so];txt=String(txt||'');
- const c=(txt.match(/C\s*\(\s*(\d+)\s*\)/i)||[])[1],r=(txt.match(/R\s*\(\s*(\d+)\s*\)/i)||[])[1],j=(txt.match(/J\s*\(/i));
- const base=txt.split(/[CRJ]\s*\(/i)[0],ns=(base.match(/\d+/g)||[]).map(Number);
- if(J.euro){if(ns.length<7)return null;return{numeros:ns.slice(0,5),estrellas:ns.slice(5,7),complementario:null,reintegro:null}}
- if(ns.length<J.k)return null;
- if(J.gordo)return{numeros:ns.slice(0,5),estrellas:null,complementario:r!=null?+r:(ns[5]??null),reintegro:null};
- return{numeros:ns.slice(0,6),estrellas:null,complementario:c!=null?+c:null,reintegro:r!=null?+r:null}}
-async function autoResultados(){
- if(!D||Date.now()-autoIntento<10*60*1000)return;autoIntento=Date.now();
- const pend=pendientes();if(!pend.length){autoEstado='';return}
- let traidos=0,fallo=false;
- for(const so of [...new Set(pend.map(x=>x[0]))]){
-  const id=LAE_ID[so];if(!id)continue;const fs=pend.filter(x=>x[0]===so).map(x=>x[1]).sort();
-  const url=`https://www.loteriasyapuestas.es/servicios/buscadorSorteos?game_id=${id}&celebrados=true&fechaInicioInclusiva=${fs[0].replace(/-/g,'')}&fechaFinInclusiva=${fs[fs.length-1].replace(/-/g,'')}`;
-  try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
-   const r=await fetch(url,{signal:ac.signal});clearTimeout(to);if(!r.ok)throw new Error(r.status);
-   const arr=await r.json();
-   for(const x of (Array.isArray(arr)?arr:[])){const f=String(x.fecha_sorteo||'').slice(0,10);if(!fs.includes(f))continue;
-    const cb=leerCombinacion(so,x.combinacion||x.combinacion_acta);if(!cb)continue;
-    try{await rpc('guardar_resultado',{p_codigo:code,p_sorteo:so,p_fecha:f,p_numeros:cb.numeros,p_complementario:cb.complementario,p_reintegro:cb.reintegro,p_estrellas:cb.estrellas});traidos++}catch(e){}}
-  }catch(e){fallo=true}}
- autoEstado=traidos?`Se han traído solos ${traidos} resultado${traidos===1?'':'s'} de la web oficial.`:fallo?'No se han podido traer solos desde la web oficial en este móvil; apúntalos a mano.':'';
- if(traidos){toast(autoEstado);await load()}else if(tab==='resultados')render();
-}
 
 async function shrink(file){
  try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.82))}catch(e){return null}
