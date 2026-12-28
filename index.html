@@ -577,8 +577,15 @@ function rellenarOcr(){
 async function shrink(file){
  try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.82))}catch(e){return null}
 }
+// Huella de una jugada: las apuestas (cada una con sus números) ordenadas, sin importar el orden de las líneas
+const huella=t=>String(t||'').split(/\n|\/|;/).map(l=>(l.match(/\d+/g)||[]).map(Number).join('-')).filter(Boolean).sort().join('|');
+const solapan=(a1,b1,a2,b2)=>(a1||b1)<=b2&&(a2||b2)<=b1;
+function jugadaRepetida(id,sorteo,fi,fs,numeros){const h=huella(numeros);if(!h||!fs)return null;
+ return D.plays.find(p=>p.id!==id&&p.sorteo===sorteo&&p.fecha_sorteo&&huella(p.numeros)===h&&solapan(fi,fs,String(p.fecha_inicio||'').slice(0,10),String(p.fecha_sorteo).slice(0,10)))}
 async function savePlay(){
  if(/revisar|comprobar|\?/.test($('pn').value)){toast('Revisa las apuestas marcadas y borra las marcas antes de guardar');$('pn').focus();return}
+ const rep=jugadaRepetida($('dlg')._p?.id,$('pd').value,$('pfi').value,$('pdd').value,$('pn').value);
+ if(rep){toast('Este boleto ya está subido: tiene las mismas apuestas para los mismos sorteos');return}
  const d=$('dlg'),p=d._p,btn=$('psave');btn.disabled=true;btn.textContent='Guardando…';
  const datos={sorteo:$('pd').value,fecha_sorteo:$('pdd').value,fecha_inicio:$('pfi').value,reintegro:$('pre').value,semana:week,numeros:$('pn').value.trim(),importe:$('pc').value,subido_por:$('pb').value,estado:$('ps').value,premio:$('pz').value,destino:$('pdst').value,pagado_con:$('ppc').value,notas:$('pnt').value.trim(),foto_path:''};
  const f=$('pp').files[0];
