@@ -485,51 +485,79 @@ function panelAdmin(){
 // Lectura del resguardo en el propio móvil (Tesseract.js, sin enviar la foto a ningún servicio)
 let ocrWorker=null;
 function cargarTesseract(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('No se pudo cargar el lector'));document.head.appendChild(sc)})}
-// Quita lo impreso en rosa/rojo del papel (bordes y logotipos) y deja el texto negro
-async function pasadaOcr(bmp,W,paso){
- const k=W/bmp.width,c=document.createElement('canvas');c.width=W;c.height=Math.round(bmp.height*k);
- const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,c.width,c.height);
+// Prepara la foto: escala, gira un poco y deja el texto negro (canal rojo o mínimo, según la pasada)
+async function pasadaOcr(bmp,P){
+ const [W,chan,rot]=P,k=W/bmp.width,c=document.createElement('canvas');c.width=W;c.height=Math.round(bmp.height*k);
+ const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+ if(rot){g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.translate(-c.width/2,-c.height/2)}
+ g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,c.width,c.height);
  const im=g.getImageData(0,0,c.width,c.height),px=im.data;
- for(let i=0;i<px.length;i+=4){const v=Math.min(px[i],px[i+1],px[i+2]);px[i]=px[i+1]=px[i+2]=v}
- g.putImageData(im,0,0);ocrPaso=paso;
+ for(let i=0;i<px.length;i+=4){const v=chan==='r'?px[i]:Math.min(px[i],px[i+1],px[i+2]);px[i]=px[i+1]=px[i+2]=v}
+ g.putImageData(im,0,0);
  const {data}=await ocrWorker.recognize(c);return leerResguardo(data.text);
 }
+// Lecturas con tamaños, filtros y ángulos distintos; cada una se equivoca en sitios distintos
 let ocrPaso='';
-// Lee la foto dos veces con tamaños distintos: lo que coincide en las dos lecturas es fiable
-function combinarOcr(A,B){
- const val=x=>x.apuestas.filter(l=>!/revisar/.test(l)).length;
- const base=val(B)>val(A)?B:A,otra=base===A?B:A,enOtra=new Set(otra.apuestas);
- const ap=base.apuestas.map(l=>/revisar/.test(l)||enOtra.has(l)?l:l+'  ← comprobar');
- const esperadas=A.esperadas??B.esperadas;
- if(esperadas&&ap.length<esperadas)for(const l of otra.apuestas){if(ap.length>=esperadas)break;if(!/revisar/.test(l)&&!base.apuestas.includes(l))ap.push(l+'  ← comprobar')}
- const uno=(x,y)=>x??y,txt=(x,y)=>x||y;
- const dif=[];
- if(A.reintegro!=null&&B.reintegro!=null&&A.reintegro!==B.reintegro)dif.push('el reintegro');
- if(A.importe!=null&&B.importe!=null&&A.importe!==B.importe)dif.push('el importe');
- if(A.fecha_sorteo&&B.fecha_sorteo&&A.fecha_sorteo!==B.fecha_sorteo)dif.push('la fecha');
- return {juego:txt(A.juego,B.juego),apuestas:ap,dudosas:ap.filter(l=>/revisar|comprobar/.test(l)).length,reintegro:uno(A.reintegro,B.reintegro),importe:uno(A.importe,B.importe),
-  fecha_sorteo:txt(A.fecha_sorteo,B.fecha_sorteo),fecha_inicio:txt(A.fecha_inicio,B.fecha_inicio),fechaDudosa:A.fechaDudosa&&B.fechaDudosa,esperadas,dif};
+const PASADAS=[[1600,'min',0],[1600,'r',0],[2600,'min',0],[2600,'r',0],[1600,'r',2],[2600,'r',2],[1600,'min',2],[2600,'min',2],[1600,'r',-2],[2600,'min',-2]];
+const PRECIO={'Bonoloto':.5,'La Primitiva':1,'El Gordo de la Primitiva':1.5,'Euromillones':2.5};
+// Votación: una apuesta solo se da por buena si la leen igual al menos 2 lecturas y ninguna variante la iguala
+function votarOcr(L){
+ const moda=a=>{const c=new Map();a.filter(x=>x!=null&&x!=='').forEach(x=>c.set(x,(c.get(x)||0)+1));let b=null,n=0,dudas=false;
+  for(const[x,v]of c){if(v>n){b=x;n=v;dudas=false}else if(v===n)dudas=true}return{v:b,n,dudas:dudas||c.size>1&&n<2}};
+ const juego=moda(L.map(x=>x.juego)).v||'';
+ const esperadas=moda(L.map(x=>x.esperadas)).v;
+ const nums=l=>(l.split('+')[0].match(/\d+/g)||[]).map(Number);
+ const grupos=[];
+ for(const r of L){let prev=-1;
+  for(const l of r.apuestas){if(/revisar/.test(l))continue;
+   const n=nums(l);let gi=grupos.findIndex(g=>{const m=nums(g.lin[0]);return n.filter(x=>m.includes(x)).length>=n.length-2});
+   if(gi<0){grupos.splice(prev+1,0,{lin:[],cnt:{}});gi=prev+1}
+   const g=grupos[gi];g.lin.push(l);g.cnt[l]=(g.cnt[l]||0)+1;g.total=(g.total||0)+1;prev=gi}}
+ let gs=grupos.map(g=>{const ord=Object.entries(g.cnt).sort((a,b)=>b[1]-a[1]);const[l,n]=ord[0];return{l,n,total:g.total,segura:n>=2&&(!ord[1]||ord[1][1]<n)}});
+ if(esperadas&&gs.length>esperadas){const corte=[...gs].sort((a,b)=>b.total-a.total)[esperadas-1].total;gs=gs.filter(g=>g.total>=corte||g.segura).slice(0,Math.max(esperadas,gs.filter(g=>g.segura).length))}
+ const ap=gs.map(g=>g.segura?g.l:g.l+'  ← comprobar');
+ const fe=moda(L.map(x=>x.fecha_inicio&&x.fecha_sorteo?x.fecha_inicio+'|'+x.fecha_sorteo:'')),fs=moda(L.map(x=>x.fecha_sorteo));
+ const [fi,fsor]=fe.v?fe.v.split('|'):['',fs.v||''];
+ const re=moda(L.map(x=>x.reintegro)),im=moda(L.map(x=>x.importe));
+ const dif=[];if(re.dudas)dif.push('el reintegro');if(im.dudas)dif.push('el importe');if((fe.v?fe.dudas:fs.dudas))dif.push('las fechas');
+ return {juego,apuestas:ap,dudosas:ap.filter(l=>/comprobar/.test(l)).length,seguras:gs.filter(g=>g.segura).length,reintegro:re.v,importe:im.v,fecha_sorteo:fsor,fecha_inicio:fi,fechaDudosa:!fi&&!!fsor&&L.some(x=>x.fechaDudosa),esperadas,dif};
 }
+// Días de sorteo que cubre el boleto y si cuadran con lo pagado
+function sorteosDe(juego,ini,fin){const J=JUEGOS[juego];if(!J||!fin)return[];const out=[];
+ for(let d=parse(ini||fin);ymd(d)<=fin&&out.length<40;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))if(J.dias.includes(d.getDay()))out.push(ymd(d));return out}
+// Si solo se ha leído el último sorteo, deduce el primero a partir de lo pagado
+function deducirInicio(r){
+ if(r.fecha_inicio||!r.fecha_sorteo||r.importe==null||!PRECIO[r.juego]||!JUEGOS[r.juego])return;
+ const na=r.esperadas||r.apuestas.length,n=r.importe/(na*PRECIO[r.juego]);if(!na||Math.abs(n-Math.round(n))>.001||n<2||n>7)return;
+ const J=JUEGOS[r.juego];let d=parse(r.fecha_sorteo),c=0;
+ for(let k=0;k<14;k++){if(J.dias.includes(d.getDay())&&++c===Math.round(n)){r.fecha_inicio=ymd(d);r.inicioDeducido=true;return}d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1)}}
+function cuadraImporte(r){const n=sorteosDe(r.juego,r.fecha_inicio,r.fecha_sorteo).length,pr=PRECIO[r.juego],na=r.esperadas||r.apuestas.length;
+ if(!n||!pr||r.importe==null||!na)return null;const calc=Math.round(na*pr*n*100)/100;return{n,na,pr,calc,ok:Math.abs(calc-r.importe)<.01}}
 async function leerFoto(file){
  const box=$('ocr');if(!box)return;const d=$('dlg');d._ocr=null;
- box.innerHTML='<div class="ocrbox"><b>Leyendo el resguardo…</b> <span id="ocrp"></span><div class="sm">La primera vez tarda un poco más porque descarga el lector.</div></div>';
+ box.innerHTML='<div class="ocrbox"><b>Leyendo el resguardo…</b> <span id="ocrp"></span><div class="sm">Lo leo varias veces y me quedo con lo que coincide; puede tardar hasta un minuto.</div></div>';
  try{
   await cargarTesseract();
   if(!ocrWorker){ocrWorker=await Tesseract.createWorker('spa',1,{logger:m=>{const e=$('ocrp');if(e&&m.status==='recognizing text')e.textContent=ocrPaso+' · '+Math.round(m.progress*100)+' %'}});await ocrWorker.setParameters({tessedit_pageseg_mode:'6'})}
-  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
-  const A=await pasadaOcr(bmp,2600,'lectura 1 de 2');if(!$('ocr'))return;
-  const B=await pasadaOcr(bmp,1600,'lectura 2 de 2');if(!$('ocr'))return;
-  const r=combinarOcr(A,B);d._ocr=r;
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const L=[];let r=null;
+  for(let i=0;i<PASADAS.length;i++){ocrPaso=`lectura ${i+1}`;L.push(await pasadaOcr(bmp,PASADAS[i]));if(!$('ocr'))return;
+   if(i>=3){r=votarOcr(L);if(r.esperadas&&r.seguras===r.esperadas&&r.apuestas.length===r.esperadas&&!r.dif.length&&r.fecha_sorteo)break}}
+  r=votarOcr(L);deducirInicio(r);d._ocr=r;
   if(!r.apuestas.length){box.innerHTML='<div class="ocrbox"><b>No he sabido leer las apuestas.</b> Prueba con otra foto: recta, con buena luz, sin sombras y con el resguardo ocupando casi toda la imagen. O apúntalas a mano.</div>';return}
   const avisos=[];
   if(r.dudosas)avisos.push(`hay ${r.dudosas} apuesta${r.dudosas>1?'s':''} marcada${r.dudosas>1?'s':''} para revisar o comprobar con la foto`);
   if(r.dif.length)avisos.push('no estoy seguro de '+r.dif.join(', '));
   if(r.esperadas&&r.esperadas!==r.apuestas.length)avisos.push(`el resguardo dice ${r.esperadas} apuestas y he leído ${r.apuestas.length}`);
-  if(r.fechaDudosa)avisos.push('no he podido leer bien la fecha del primer sorteo');
+  if(r.inicioDeducido)avisos.push('no he leído la fecha del primer sorteo y la he sacado del importe pagado; compruébala en el boleto');
+  else if(r.fechaDudosa)avisos.push('no he podido leer bien la fecha del primer sorteo');
   if(!r.juego)avisos.push('no sé de qué juego es');
   const fd=x=>x?parse(x).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}):'—';
+  const ds=sorteosDe(r.juego,r.fecha_inicio,r.fecha_sorteo),ci=cuadraImporte(r);
+  if(ci&&!ci.ok)avisos.push(`el importe no cuadra: ${ci.na} apuestas × ${eur(ci.pr)} × ${ci.n} sorteos serían ${eur(ci.calc)}; mira las fechas del boleto`);
   box.innerHTML=`<div class="ocrbox"><b>Esto es lo que he leído. Compáralo con la foto:</b>
-  <div>Juego: <b>${esc(r.juego||'—')}</b> · Sorteo: <b>${fd(r.fecha_sorteo)}</b>${r.fecha_inicio?` (desde ${fd(r.fecha_inicio)})`:''}</div>
+  <div>Juego: <b>${esc(r.juego||'—')}</b></div>
+  <div>Juega <b>${ds.length||'?'} sorteo${ds.length===1?'':'s'}</b>: ${r.fecha_inicio?`del <b>${fd(r.fecha_inicio)}</b> al <b>${fd(r.fecha_sorteo)}</b>`:`el <b>${fd(r.fecha_sorteo)}</b>`}</div>
+  ${ci?`<div class="sm">${ci.na} apuestas × ${eur(ci.pr)} × ${ci.n} sorteos = ${eur(ci.calc)} ${ci.ok?'✓ cuadra con el importe del boleto':'✗ no cuadra'}</div>`:''}
   <div>${r.juego==='El Gordo de la Primitiva'?'Clave':'Reintegro'}: <b>${r.reintegro??'—'}</b> · Importe: <b>${r.importe!=null?eur(r.importe):'—'}</b></div>
   <pre>${esc(r.apuestas.join('\n'))}</pre>
   ${avisos.length?`<div style="color:var(--red2)"><b>Ojo:</b> ${esc(avisos.join('; '))}.</div>`:''}
